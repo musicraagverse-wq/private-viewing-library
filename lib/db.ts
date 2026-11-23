@@ -850,6 +850,7 @@ export interface FilterOpts {
   minRating: number; // 0 = any
   epRange: "" | "short" | "medium" | "long";
   onlyWithVideos: boolean;
+  onlyWithSubtitles?: boolean;
   sort: "newest" | "rating" | "az" | "za";
   page: number;
   perPage: number;
@@ -858,8 +859,8 @@ export interface FilterOpts {
 
 /** Prime Video-style combinable filters over the full catalog. */
 export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaRow[]; total: number }> {
-  const { q, genre, trope, platform, minRating, epRange, onlyWithVideos, sort, page, perPage, hideDm = false } = opts;
-  return cached(`browsef:${q}|${genre}|${trope}|${platform}|${minRating}|${epRange ?? ""}|${onlyWithVideos ? 1 : 0}|${sort ?? ""}|${page}|${perPage}|${hideDm ? 1 : 0}`, async (): Promise<{ dramas: DramaRow[]; total: number }> => {
+  const { q, genre, trope, platform, minRating, epRange, onlyWithVideos, onlyWithSubtitles = false, sort, page, perPage, hideDm = false } = opts;
+  return cached(`browsef:${q}|${genre}|${trope}|${platform}|${minRating}|${epRange ?? ""}|${onlyWithVideos ? 1 : 0}|${onlyWithSubtitles ? 1 : 0}|${sort ?? ""}|${page}|${perPage}|${hideDm ? 1 : 0}`, async (): Promise<{ dramas: DramaRow[]; total: number }> => {
   const params: (string | number)[] = [];
   const where: string[] = ["COALESCE(is_duplicate,0) = 0"];
 
@@ -889,6 +890,7 @@ export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaR
   else if (epRange === "medium") where.push("episode_count >= 40 AND episode_count <= 80");
   else if (epRange === "long") where.push("episode_count > 80");
   if (onlyWithVideos) where.push("has_videos = 1");
+  if (onlyWithSubtitles) where.push("has_subtitles = 1");
 
   const orderBy =
     sort === "rating" ? "imdb_wr DESC NULLS LAST"

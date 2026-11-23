@@ -16,6 +16,7 @@ export const MAIN_LINKS = [
 
 export const EXPLORE_LINKS = [
   { href: "/browse", label: "All Dramas", desc: "Filter the full catalog" },
+  { href: "/subtitles", label: "With Subtitles", desc: "Titles with subtitle tracks" },
   { href: "/explore#genres", label: "Genres", desc: "Romance, thriller, fantasy…" },
   { href: "/explore#tropes", label: "Tropes", desc: "Story patterns you love" },
   { href: "/#moods", label: "Moods", desc: "Watch by how you feel" },

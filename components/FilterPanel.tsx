@@ -54,6 +54,7 @@ export default function FilterPanel({ options }: { options: FilterOptions }) {
   if (get("minRating") && get("minRating") !== "0") chips.push({ key: "minRating", label: `${get("minRating")}+ stars` });
   if (get("ep")) chips.push({ key: "ep", label: LENGTH_OPTIONS.find((o) => o.value === get("ep"))?.label ?? get("ep") });
   if (get("videos") === "1") chips.push({ key: "videos", label: "Watchable only" });
+  if (get("subtitles") === "1") chips.push({ key: "subtitles", label: "With subtitles" });
   if (get("q")) chips.push({ key: "q", label: `"${get("q")}"` });
 
   const clearOne = (key: string) => set(key, "");
@@ -114,6 +115,7 @@ function FilterFields({
   options: FilterOptions;
 }) {
   const videos = get("videos") === "1";
+  const subtitles = get("subtitles") === "1";
   const sort = get("sort") || "newest";
   return (
     <>
@@ -177,6 +179,15 @@ function FilterFields({
           }`}
         >
           ▶ Watchable
+        </button>
+        <button
+          onClick={() => set("subtitles", subtitles ? "" : "1")}
+          aria-pressed={subtitles}
+          className={`shrink-0 rounded-lg border px-3 py-2 text-xs font-bold transition ${
+            subtitles ? "border-primary bg-primary/15 text-primary" : "border-border text-muted hover:text-primary"
+          }`}
+        >
+          💬 Subtitles
         </button>
       </div>
     </>

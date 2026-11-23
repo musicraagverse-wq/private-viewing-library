@@ -26,6 +26,7 @@ export default async function BrowsePage({
     minRating: parseFloat(searchParams.minRating ?? "0") || 0,
     epRange: (["short", "medium", "long"] as const).includes(searchParams.ep as any) ? (searchParams.ep as "short" | "medium" | "long") : "",
     onlyWithVideos: searchParams.videos === "1",
+    onlyWithSubtitles: searchParams.subtitles === "1",
     sort: (["newest", "rating", "az", "za"] as const).includes(searchParams.sort as any) ? (searchParams.sort as FilterOpts["sort"]) : "newest",
     page: Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1),
     perPage: PER_PAGE,
