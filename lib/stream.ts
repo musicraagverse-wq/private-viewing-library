@@ -8,10 +8,16 @@
 
 export type StreamFormat = "hls" | "mp4";
 
+/** One subtitle language available for this episode (SRT resolved fresh by /api/subtitle). */
+export interface SubtitleTrack {
+  lang: string;
+}
+
 export interface ResolvedStream {
   url: string;
   format: StreamFormat;
   expiresAt: string | null;
+  subtitles: SubtitleTrack[];
 }
 
 /** Sources whose rows carry episode_ids and resolve via /api/stream. */
@@ -53,7 +59,12 @@ export async function resolveStream(dramaId: string, episode: number): Promise<R
         typeof data.url === "string" &&
         (data.format === "hls" || data.format === "mp4")
       ) {
-        return { url: data.url, format: data.format, expiresAt: data.expiresAt ?? null };
+        const subtitles = Array.isArray(data.subtitles)
+          ? data.subtitles
+              .filter((s: any) => s && typeof s.lang === "string" && s.lang)
+              .map((s: any) => ({ lang: s.lang }))
+          : [];
+        return { url: data.url, format: data.format, expiresAt: data.expiresAt ?? null, subtitles };
       }
       const code = typeof data?.error === "string" ? data.error : "upstream_unavailable";
       const retryable = data?.retryable === true;

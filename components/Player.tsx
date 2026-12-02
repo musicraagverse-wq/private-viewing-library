@@ -1,6 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState, useMemo } from "react";
+
+/** Language code → display name for the subtitle picker. */
+const SUB_LANG_LABELS: Record<string, string> = {
+  en: "English",
+  ar: "Arabic",
+  de: "German",
+  es: "Spanish",
+  fr: "French",
+  hi: "Hindi",
+  id: "Indonesian",
+  ko: "Korean",
+  pt: "Portuguese",
+  th: "Thai",
+};
+/** localStorage key for the user's subtitle choice ("off" or a lang code). */
+const SUB_LANG_KEY = "sd_sub_lang";
 import type Hls from "hls.js";
 
 function fmt(s: number) {
@@ -33,6 +49,7 @@ export default function Player({
   totalEps,
   videoUrl,
   format,
+  subtitles,
   posterUrl,
   resumeAt,
   onEnded,
@@ -47,6 +64,8 @@ export default function Player({
   videoUrl: string;
   /** Stream format from the resolver; falls back to URL sniffing when absent. */
   format?: "hls" | "mp4";
+  /** Subtitle languages available for this episode (from /api/stream). */
+  subtitles?: { lang: string }[];
   posterUrl: string | null;
   resumeAt: number;
   onEnded: () => void;
@@ -90,6 +109,40 @@ export default function Player({
   // detected after mount (avoids a server/client render mismatch).
   const [pip, setPip] = useState(false);
   const [pipSupported, setPipSupported] = useState(false);
+
+  // Subtitles: selected language (null = off) + picker menu.
+  const subLangs = useMemo(() => (subtitles ?? []).map((s) => s.lang), [subtitles]);
+  const subKey = subLangs.join(",");
+  const [subLang, setSubLang] = useState<string | null>(null);
+  const [subMenuOpen, setSubMenuOpen] = useState(false);
+  // Default per episode: the stored choice when still available, else
+  // English when present, else off. A stored "off" is respected.
+  useEffect(() => {
+    if (subLangs.length === 0) {
+      setSubLang(null);
+      return;
+    }
+    let stored: string | null = null;
+    try {
+      stored = localStorage.getItem(SUB_LANG_KEY);
+    } catch {}
+    if (stored === "off") {
+      setSubLang(null);
+    } else if (stored && subLangs.includes(stored)) {
+      setSubLang(stored);
+    } else {
+      setSubLang(subLangs.includes("en") ? "en" : null);
+    }
+  }, [episode, subKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pickSub = (lang: string | null) => {
+    setSubLang(lang);
+    setSubMenuOpen(false);
+    try {
+      localStorage.setItem(SUB_LANG_KEY, lang ?? "off");
+    } catch {}
+    pokeControls();
+  };
   useEffect(() => {
     const video = videoRef.current as PipVideo | null;
     setPipSupported(
@@ -350,7 +403,18 @@ export default function Player({
           save(e.currentTarget.duration, true);
           onEnded();
         }}
-      />
+      >
+        {subLang && (
+          <track
+            key={`${episode}-${subLang}`}
+            kind="subtitles"
+            src={`/api/subtitle?drama_id=${encodeURIComponent(dramaId)}&episode=${episode}&lang=${encodeURIComponent(subLang)}`}
+            srcLang={subLang}
+            label={SUB_LANG_LABELS[subLang] ?? subLang}
+            default
+          />
+        )}
+      </video>
 
       {/* seek flash */}
       {flash && (
@@ -468,6 +532,44 @@ export default function Player({
               aria-label="Volume"
             />
           </div>
+          {subLangs.length > 0 && (
+            <div className="relative">
+              <button
+                onClick={() => setSubMenuOpen((v) => !v)}
+                className={`rounded px-2 py-1 text-xs font-extrabold hover:bg-white/10 ${subLang ? "text-primary" : ""}`}
+                aria-label={
+                  subLang
+                    ? `Subtitles: ${SUB_LANG_LABELS[subLang] ?? subLang} — click to change`
+                    : "Subtitles off — click to choose a language"
+                }
+                title="Subtitles"
+              >
+                CC
+              </button>
+              {subMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setSubMenuOpen(false)} />
+                  <div className="absolute bottom-full right-0 z-50 mb-2 w-44 overflow-hidden rounded-lg bg-black/90 text-left shadow-lg">
+                    <button
+                      onClick={() => pickSub(null)}
+                      className={`block w-full px-3 py-2 text-left text-xs font-medium hover:bg-white/10 ${!subLang ? "text-primary" : "text-white"}`}
+                    >
+                      Off {!subLang ? "✓" : ""}
+                    </button>
+                    {subLangs.map((lang) => (
+                      <button
+                        key={lang}
+                        onClick={() => pickSub(lang)}
+                        className={`block w-full px-3 py-2 text-left text-xs font-medium hover:bg-white/10 ${lang === subLang ? "text-primary" : "text-white"}`}
+                      >
+                        {SUB_LANG_LABELS[lang] ?? lang} {lang === subLang ? "✓" : ""}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <button
             onClick={() => {
               const next = !theater;

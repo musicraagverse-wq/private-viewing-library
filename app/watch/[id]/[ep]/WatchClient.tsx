@@ -153,6 +153,7 @@ export default function WatchClient({
         totalEps={totalEps}
         videoUrl={stream.url}
         format={stream.format}
+        subtitles={stream.subtitles}
         posterUrl={posterUrl}
         resumeAt={resumeAt}
         onEnded={onEnded}

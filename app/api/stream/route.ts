@@ -67,7 +67,15 @@ export async function GET(req: NextRequest) {
         { status: 502 }
       );
     }
-    const out = NextResponse.json({ url, format, expiresAt: data.expiresAt ?? null });
+    // Subtitle tracks for this episode (lang codes only — the SRT itself is
+    // resolved fresh per language by /api/subtitle, so an expired subtitle
+    // URL can never leak into the player).
+    const subtitles = Array.isArray(data?.subtitles)
+      ? data.subtitles
+          .filter((s: any) => s && typeof s.lang === "string" && s.lang)
+          .map((s: any) => ({ lang: s.lang }))
+      : [];
+    const out = NextResponse.json({ url, format, expiresAt: data.expiresAt ?? null, subtitles });
     out.headers.set("Cache-Control", "no-store");
     return out;
   } catch {
