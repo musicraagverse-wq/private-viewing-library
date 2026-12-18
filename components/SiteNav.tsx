@@ -25,88 +25,13 @@ const dIcon = (path: React.ReactNode) =>
     );
   };
 
-/** Disney+ style icon nav (used only in the disney theme). */
-const DISNEY_NAV = [
-  { href: "/", label: "Home", Icon: dIcon(<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />) },
-  { href: "/favourites", label: "Watchlist", Icon: dIcon(<path d="M12 5v14M5 12h14" />) },
-  { href: "/top-imdb", label: "Originals", Icon: dIcon(<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z" />) },
-  { href: "/browse", label: "Movies", Icon: dIcon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 10h4M3 14h4M17 10h4M17 14h4" /></>) },
-  { href: "/explore", label: "Series", Icon: dIcon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="m8 3 4 4 4-4" /></>) },
-];
-
-/** Per-app replica header navs (label + destination). Apple hides nav; YouTube uses its sidebar. */
-const APP_NAVS: Record<string, { href: string; label: string }[]> = {
-  netflix: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV Shows" },
-    { href: "/explore", label: "Movies" },
-    { href: "/new", label: "New & Popular" },
-    { href: "/favourites", label: "My List" },
-  ],
-  prime: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "Store" },
-    { href: "/new", label: "Live TV" },
-    { href: "/explore", label: "Categories" },
-    { href: "/favourites", label: "My Stuff" },
-  ],
-  max: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "Series" },
-    { href: "/explore", label: "Movies" },
-    { href: "/top-imdb", label: "Originals" },
-    { href: "/new", label: "Just Added" },
-  ],
-  hulu: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV" },
-    { href: "/explore", label: "Movies" },
-    { href: "/favourites", label: "My Stuff" },
-  ],
-  crunchyroll: [
-    { href: "/", label: "Home" },
-    { href: "/new", label: "New" },
-    { href: "/top-imdb", label: "Popular" },
-    { href: "/explore", label: "Genres" },
-    { href: "/favourites", label: "Watchlist" },
-  ],
-  peacock: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV Shows" },
-    { href: "/explore", label: "Movies" },
-    { href: "/new", label: "News" },
-  ],
-  paramount: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "Shows" },
-    { href: "/explore", label: "Movies" },
-    { href: "/new", label: "Live TV" },
-  ],
-  viki: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "Drama" },
-    { href: "/subtitles", label: "Subtitled" },
-    { href: "/explore", label: "Genres" },
-    { href: "/favourites", label: "Watchlist" },
-  ],
-  hotstar: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV" },
-    { href: "/explore", label: "Movies" },
-    { href: "/top-imdb", label: "Specials" },
-  ],
-  zee5: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV Shows" },
-    { href: "/explore", label: "Movies" },
-    { href: "/top-imdb", label: "Originals" },
-  ],
-  sonyliv: [
-    { href: "/", label: "Home" },
-    { href: "/browse", label: "TV Shows" },
-    { href: "/explore", label: "Movies" },
-    { href: "/top-imdb", label: "Originals" },
-  ],
+/** Disney+ styling: small icons beside the (unchanged) Classic nav labels. */
+const DISNEY_ICONS: Record<string, (p: { className?: string }) => JSX.Element> = {
+  Home: dIcon(<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />),
+  Tropes: dIcon(<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z" />),
+  Platforms: dIcon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="m8 3 4 4 4-4" /></>),
+  "Top IMDb": dIcon(<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 3M17 6h3a3 3 0 0 1-3 3" />),
+  New: dIcon(<path d="M12 5v14M5 12h14" />),
 };
 
 export const EXPLORE_LINKS = [
@@ -147,7 +72,7 @@ function ExploreDropdown({ pathname }: { pathname: string }) {
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((v) => !v)}
-        className={`relative flex items-center gap-1 py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
+        className={`sd-navlink relative flex items-center gap-1 py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
       >
         Explore
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
@@ -460,68 +385,37 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
 
   return (
     <header
-      className={`sticky top-0 z-40 transition-colors duration-300 ${
+      className={`sd-topbar sticky top-0 z-40 transition-colors duration-300 ${
         overBillboard
           ? "border-b border-transparent bg-gradient-to-b from-black/70 to-transparent"
           : "border-b border-border bg-bg/95 backdrop-blur"
       }`}
     >
-      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+      <div className="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Short Drama home">
           <StackedWordmark className="text-[17px]" />
         </Link>
 
         {/* Desktop main nav */}
         {theme === "youtube" && (
-          <div className="mx-auto hidden w-full max-w-xl px-4 md:block">
+          <div className="absolute left-1/2 top-1/2 hidden w-full max-w-xl -translate-x-1/2 -translate-y-1/2 px-4 xl:block">
             <SearchBox />
           </div>
         )}
-        {theme === "disney" ? (
-          <nav aria-label="Primary" className="hidden items-center gap-7 text-[13px] font-bold uppercase tracking-wide lg:flex">
-            {DISNEY_NAV.map((l) => {
-              const active = isActive(pathname, l.href);
-              const Icon = l.Icon;
-              return (
-                <Link
-                  key={l.href + l.label}
-                  href={l.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-2 py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                  {l.label}
-                </Link>
-              );
-            })}
-          </nav>
-        ) : APP_NAVS[theme] ? (
-          <nav aria-label="Primary" className="hidden items-center gap-6 text-sm font-semibold lg:flex">
-            {APP_NAVS[theme].map((l) => {
-              const active = isActive(pathname, l.href);
-              return (
-                <Link
-                  key={l.href + l.label}
-                  href={l.href}
-                  aria-current={active ? "page" : undefined}
-                  className={`py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
-                >
-                  {l.label}
-                </Link>
-              );
-            })}
-          </nav>
-        ) : theme === "apple" || theme === "youtube" ? null : (
+        {/* Desktop main nav — same content in every theme (Classic's);
+            per-app styling/fonts come from CSS (.sd-navlink per theme). */}
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm font-semibold lg:flex">
           {MAIN_LINKS.slice(0, 1).map((l) => {
             const active = isActive(pathname, l.href);
+            const DIcon = theme === "disney" ? DISNEY_ICONS[l.label] : undefined;
             return (
               <Link
                 key={l.href + l.label}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
+                className={`sd-navlink relative flex items-center gap-1.5 py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
               >
+                {DIcon && <DIcon className="h-[16px] w-[16px]" />}
                 {l.label}
                 {active && <span className="absolute -bottom-[13px] left-0 right-0 h-0.5 rounded-full bg-primary" aria-hidden="true" />}
               </Link>
@@ -530,24 +424,31 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           <ExploreDropdown pathname={pathname} />
           {MAIN_LINKS.slice(1).map((l) => {
             const active = isActive(pathname, l.href);
+            const DIcon = theme === "disney" ? DISNEY_ICONS[l.label] : undefined;
             return (
               <Link
                 key={l.href + l.label}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`relative py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
+                className={`sd-navlink relative flex items-center gap-1.5 py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
               >
+                {DIcon && <DIcon className="h-[16px] w-[16px]" />}
                 {l.label}
                 {active && <span className="absolute -bottom-[13px] left-0 right-0 h-0.5 rounded-full bg-primary" aria-hidden="true" />}
               </Link>
             );
           })}
         </nav>
-        )}
 
         {/* Utility area */}
         <div className="ml-auto hidden items-center gap-1 md:flex">
-          {theme !== "youtube" && <SearchBox />}
+          {theme !== "youtube" ? (
+            <SearchBox />
+          ) : (
+            <span className="xl:hidden">
+              <SearchBox />
+            </span>
+          )}
           <ThemeToggle />
           <HideDmToggle />
           {utilLink("/favourites", "Favourites", HeartIcon)}

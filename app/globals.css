@@ -544,6 +544,36 @@ html:is([data-theme="apple"], [data-theme="peacock"]) .nf-play-btn {
   border-radius: 999px;
 }
 
+/* ---------- Top bar: Classic content, per-app styling + fonts ----------
+   Nav items never change; each app theme restyles the bar's type. */
+html[data-theme="netflix"] .sd-topbar { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+html[data-theme="netflix"] .sd-navlink { font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
+html[data-theme="disney"] .sd-topbar { font-family: "Avenir Next", Montserrat, "Segoe UI", sans-serif; }
+html[data-theme="disney"] .sd-navlink { font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
+html[data-theme="prime"] .sd-topbar { font-family: "Amazon Ember", Arial, sans-serif; }
+html[data-theme="prime"] .sd-navlink { font-size: 14px; font-weight: 600; }
+html[data-theme="apple"] .sd-topbar { font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif; }
+html[data-theme="apple"] .sd-navlink { font-size: 12px; font-weight: 400; letter-spacing: 0.01em; }
+html[data-theme="youtube"] .sd-topbar { font-family: Roboto, Arial, sans-serif; }
+html[data-theme="youtube"] .sd-navlink { font-size: 14px; font-weight: 500; }
+html[data-theme="max"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="max"] .sd-navlink { font-size: 13px; font-weight: 600; letter-spacing: 0.03em; }
+html[data-theme="hulu"] .sd-topbar { font-family: Graphik, "Helvetica Neue", Arial, sans-serif; }
+html[data-theme="hulu"] .sd-navlink { font-size: 14px; font-weight: 600; }
+html[data-theme="crunchyroll"] .sd-topbar { font-family: Lato, "Helvetica Neue", Arial, sans-serif; }
+html[data-theme="crunchyroll"] .sd-navlink { font-size: 14px; font-weight: 700; }
+html[data-theme="peacock"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="peacock"] .sd-navlink { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; }
+html[data-theme="paramount"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="paramount"] .sd-navlink { font-size: 13px; font-weight: 600; }
+html[data-theme="viki"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="viki"] .sd-navlink { font-size: 13px; font-weight: 500; }
+html[data-theme="hotstar"] .sd-topbar { font-family: Roboto, system-ui, sans-serif; }
+html[data-theme="hotstar"] .sd-navlink { font-size: 13px; font-weight: 500; }
+html[data-theme="zee5"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="zee5"] .sd-navlink { font-size: 13px; font-weight: 600; }
+html[data-theme="sonyliv"] .sd-topbar { font-family: system-ui, "Segoe UI", sans-serif; }
+html[data-theme="sonyliv"] .sd-navlink { font-size: 13px; font-weight: 600; }
 /* ---------- Per-theme home identity ----------
    Each app theme gets its own home personality beyond palette: hero
    height/CTA, row-title treatment, card hover, badges. */

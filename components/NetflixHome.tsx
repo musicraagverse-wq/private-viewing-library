@@ -2261,6 +2261,16 @@ function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
               ))}
             </div>
           </section>
+          {data.dailyPicks.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">Today's Picks <span className="ml-2 text-sm font-medium text-white/50">{data.dailyLabel}</span></h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {data.dailyPicks.slice(0, 8).map((d) => (
+                  <Fragment key={d.id}>{card(d)}</Fragment>
+                ))}
+              </div>
+            </section>
+          )}
           {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
             <section className="mt-10">
               <h2 className="mb-3 text-lg font-bold text-white">Because you watched “{data.becauseYouWatched.sourceTitle}”</h2>
