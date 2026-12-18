@@ -1,14 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import StackedWordmark from "@/components/BrandMark";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const router = useRouter();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -21,8 +19,11 @@ export default function LoginPage() {
     });
     setLoading(false);
     if (res.ok) {
-      router.push("/");
-      router.refresh();
+      // Hard navigation: a soft router.push raced with refresh() and could
+      // leave the user sitting on the login page. A full load guarantees
+      // the fresh auth cookie is sent and home renders authenticated.
+      const next = new URLSearchParams(window.location.search).get("next");
+      window.location.assign(next && next.startsWith("/") ? next : "/");
     } else {
       setError("Wrong password. Try again.");
     }

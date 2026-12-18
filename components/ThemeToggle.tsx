@@ -14,7 +14,7 @@ const LABELS: Record<SiteTheme, string> = {
 /** Classic / Netflix / Max theme switch for the site chrome (cycles). */
 export default function ThemeToggle() {
   const router = useRouter();
-  const [theme, setLocal] = useState<SiteTheme>("classic");
+  const [theme, setLocal] = useState<SiteTheme>("netflix");
 
   useEffect(() => {
     const sync = () => setLocal(currentTheme());

@@ -55,7 +55,7 @@ export default async function Home({
     : "";
   const hideDm = hideDailymotion();
   const themeCookie = cookies().get("sd_theme")?.value;
-  const isStreamTheme = themeCookie === "netflix" || themeCookie === "max";
+  const isStreamTheme = themeCookie !== "classic";
 
   let dramas: Awaited<ReturnType<typeof browseDramas>> = [];
   let total = 0;

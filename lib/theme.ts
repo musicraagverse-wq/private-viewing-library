@@ -5,9 +5,9 @@ export const THEME_COOKIE = "sd_theme";
 export const THEME_EVENT = "sd-theme";
 
 export function currentTheme(): SiteTheme {
-  if (typeof document === "undefined") return "classic";
+  if (typeof document === "undefined") return "netflix";
   const t = document.documentElement.dataset.theme;
-  return t === "netflix" || t === "max" ? t : "classic";
+  return t === "classic" || t === "max" ? t : "netflix";
 }
 
 /**
