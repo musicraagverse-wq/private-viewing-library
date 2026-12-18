@@ -180,16 +180,10 @@ html[data-theme="max"] .nf-play-btn:hover {
   background-color: #4deea0;
 }
 
-/* Brand: Max theme swaps the default mark for the stacked HBO-style
-   wordmark (silver gradient, ring-O with green play button). */
+/* Brand: one uniform stacked wordmark across all themes (Harsh,
+   2026-12-18) — silver gradient, ring-O with green play button. */
 .brand-stacked {
-  display: none;
-}
-html[data-theme="max"] .brand-stacked {
   display: inline-flex;
-}
-html[data-theme="max"] .brand-default-only {
-  display: none;
 }
 .brand-silver {
   background: linear-gradient(180deg, #ffffff 0%, #d7d7dc 52%, #9a9aa1 100%);

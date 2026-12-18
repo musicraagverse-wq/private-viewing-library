@@ -118,11 +118,6 @@ export default function WatchNav({ loggedIn }: { loggedIn: boolean }) {
             className="flex items-center gap-2 text-lg font-extrabold tracking-tight"
             aria-label="Short Drama home"
           >
-            <img src="/logo.svg" alt="" className="brand-default-only h-7 w-7 rounded-md" />
-            <span className="brand-default-only">
-              <span className="text-primary">Short</span>
-              <span className="text-text">Drama</span>
-            </span>
             <StackedWordmark className="text-[15px]" />
           </Link>
           <button

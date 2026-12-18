@@ -18,13 +18,13 @@ export const metadata: Metadata = {
   },
   description: "Discover, track, and watch short dramas & mini series — personalized recommendations, curated collections, and your watchlist.",
   robots: { index: false, follow: false },
-  icons: { icon: "/logo.svg" },
+  icons: { icon: "/logo-max.svg" },
   openGraph: {
     type: "website",
     siteName: "Short Drama",
     title: "Short Drama",
     description: "Discover, track, and watch short dramas & mini series.",
-    images: [{ url: "/logo.svg", alt: "Short Drama" }],
+    images: [{ url: "/logo-max.svg", alt: "Short Drama" }],
   },
   twitter: {
     card: "summary",

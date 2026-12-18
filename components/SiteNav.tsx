@@ -367,12 +367,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
       }`}
     >
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label="Short Drama home">
-          <img src="/logo.svg" alt="" className="brand-default-only h-8 w-8 rounded-lg" />
-          <span className="brand-default-only hidden sm:inline">
-            <span className="text-primary">Short</span>
-            <span className="text-text">Drama</span>
-          </span>
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Short Drama home">
           <StackedWordmark className="text-[17px]" />
         </Link>
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import StackedWordmark from "@/components/BrandMark";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -30,8 +31,9 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <form onSubmit={submit} className="w-full max-w-sm rounded-lg border border-border bg-surface p-8">
-        <h1 className="mb-1 text-2xl font-extrabold">
-          <span className="text-primary">Short</span>Drama
+        <h1 className="mb-3">
+          <StackedWordmark className="text-[26px]" />
+          <span className="sr-only">Short Drama</span>
         </h1>
         <p className="mb-6 text-sm text-muted">Enter password to continue</p>
         <input
