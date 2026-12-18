@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Player from "@/components/Player";
 import { useMiniPlayer } from "@/components/MiniPlayer";
 import StreamErrorCard from "@/components/StreamErrorCard";
@@ -156,10 +156,17 @@ export default function WatchClient({
   }, []);
 
   // Leaving the watch page while playing → keep watching in the corner.
-  useEffect(() => {
+  // Layout-effect cleanup runs while the video element is still in the DOM,
+  // so read the exact position/playing state from it (the snapshot ref can
+  // lag behind — the Player's own unmount snapshot fires too late).
+  useLayoutEffect(() => {
     return () => {
+      const v = document.querySelector("video");
       const s = snapshotRef.current;
-      if (s.playing && !s.ended) openMiniRef.current();
+      const playing = v ? !v.paused && !v.ended : s.playing;
+      const ended = v ? v.ended : s.ended;
+      if (v) snapshotRef.current = { position: v.currentTime, playing, ended };
+      if (playing && !ended) openMiniRef.current();
     };
   }, []);
 
