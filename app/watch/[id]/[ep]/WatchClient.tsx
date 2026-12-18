@@ -240,13 +240,27 @@ export default function WatchClient({
     <div className="grid gap-6 lg:h-dvh lg:grid-cols-[1fr_400px]">
       {/* Player + floating prev/next chevrons + overlaid back arrow (reference style) */}
       <div className="relative min-w-0">
-        <Link
-          href={`/drama/${encodeURIComponent(dramaId)}`}
-          aria-label="Back to drama"
-          className="absolute left-4 top-4 z-20 flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-xl text-white transition hover:bg-black/80"
-        >
-          ←
-        </Link>
+        <div className="absolute left-4 top-4 z-20 flex items-center gap-2">
+          <Link
+            href={`/drama/${encodeURIComponent(dramaId)}`}
+            aria-label="Back to drama"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-xl text-white transition hover:bg-black/80"
+          >
+            ←
+          </Link>
+          <Link
+            href="/"
+            aria-label="Home"
+            title="Home"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-black/60 text-white transition hover:bg-black/80"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5" aria-hidden="true">
+              <path d="M3 10.5L12 3l9 7.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 9.5V21h14V9.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M9.5 21v-6h5v6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Link>
+        </div>
         {playerArea}
         <div className="absolute right-0 top-1/2 hidden -translate-y-1/2 flex-col gap-3 lg:flex">
           <button
