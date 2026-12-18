@@ -61,6 +61,7 @@ const PLATFORM_DOMAINS: Record<string, string> = {
 const PLATFORM_LOCAL_LOGOS: Record<string, string> = {
   "dramapops": "/platform-logos/dramapops.png",
   "aurareel": "/platform-logos/aurareel.png",
+  "beeshort": "/platform-logos/beeshort.png",
   "blinkdrama": "/platform-logos/blinkdrama.png",
   "dramabay": "/platform-logos/dramabay.png",
   "dramabite": "/platform-logos/dramabite.png",
