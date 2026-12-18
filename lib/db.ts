@@ -24,14 +24,14 @@ export function hideDailymotion(): boolean {
  *  directly and must stay visible. */
 const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)`;
 
-/** Working-thumbnail condition for home-facing queries (res.chartdrama.com 403s). */
-const THUMB_OK = `(poster_url IS NOT NULL AND poster_url != '' AND poster_url NOT LIKE '%res.chartdrama.com%')`;
-const THUMB_OK_D = `(d.poster_url IS NOT NULL AND d.poster_url != '' AND d.poster_url NOT LIKE '%res.chartdrama.com%')`;
+/** Working-thumbnail condition for home-facing queries (chartdrama posters load via /api/poster proxy). */
+const THUMB_OK = `(poster_url IS NOT NULL AND poster_url != '')`;
+const THUMB_OK_D = `(d.poster_url IS NOT NULL AND d.poster_url != '')`;
 
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
-  // v4: home queries gained the working-thumbnail condition (2026-12-19).
-  return unstable_cache(fn, ["db-v4", key], { revalidate: 3600, tags: [`db:${key}`] });
+  // v5: search gained trigram fuzzy matching + relevance ranking (2026-12-19).
+  return unstable_cache(fn, ["db-v5", key], { revalidate: 3600, tags: [`db:${key}`] });
 }
 
 /** Slim column list for tile/card listings — never fetch episode_urls/synopsis/cast_data per tile. */
@@ -50,9 +50,9 @@ function buildWhere(
   const where: string[] = ["COALESCE(is_duplicate,0) = 0"];
   if (hideDm) where.push(NO_DM);
   if (q) {
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, q);
     where.push(
-      `(title ILIKE $${params.length - 2} OR synopsis ILIKE $${params.length - 1} OR cast_data ILIKE $${params.length})`
+      `(title ILIKE $${params.length - 3} OR synopsis ILIKE $${params.length - 2} OR cast_data ILIKE $${params.length - 1} OR similarity(title, $${params.length}) > 0.25)`
     );
   }
   if (source) {
@@ -109,11 +109,15 @@ export async function browseDramas(opts: BrowseOpts): Promise<DramaRow[]> {
   return cached(`browse:${q}|${source}|${platform}|${page}|${perPage}|${onlyWithVideos ? 1 : 0}|${sort ?? ""}|${epRange ?? ""}|${hideDm ? 1 : 0}`, async (): Promise<DramaRow[]> => {
   const params: (string | number)[] = [];
   const where = buildWhere(q, source, platform, onlyWithVideos, params, epRange, hideDm);
+  let orderBy = sort === "rating" ? "imdb_wr DESC NULLS LAST" : "scraped_at DESC";
+  if (q && sort !== "rating") {
+    params.push(`${q}%`, `%${q}%`, q);
+    orderBy = `CASE WHEN title ILIKE $${params.length - 2} THEN 0 WHEN title ILIKE $${params.length - 1} THEN 1 ELSE 2 END, similarity(title, $${params.length}) DESC, imdb_wr DESC NULLS LAST, scraped_at DESC`;
+  }
   const offset = (page - 1) * perPage;
   params.push(perPage, offset);
   const limitPh = params.length - 1;
   const offsetPh = params.length;
-  const orderBy = sort === "rating" ? "imdb_wr DESC NULLS LAST" : "scraped_at DESC";
   return (await sql.query(
     `SELECT ${CARD_COLS} FROM dramas WHERE ${where} ORDER BY ${orderBy} LIMIT $${limitPh} OFFSET $${offsetPh}`,
     params
@@ -167,9 +171,10 @@ export async function getContinueWatching(
   hideDm = false
 ): Promise<(DramaRow & { episode: number; position_seconds: number; duration_seconds: number | null })[]> {
   try {
+    const FINISHED = `NOT (d.episode_count IS NOT NULL AND w.episode >= d.episode_count AND w.duration_seconds IS NOT NULL AND w.duration_seconds > 0 AND w.position_seconds >= 0.95 * w.duration_seconds)`;
     const where = hideDm
-      ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE '%dailymotion:%' OR d.has_videos = 1) AND ${THUMB_OK_D}`
-      : `WHERE ${THUMB_OK_D}`;
+      ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE '%dailymotion:%' OR d.has_videos = 1) AND ${THUMB_OK_D} AND ${FINISHED}`
+      : `WHERE ${THUMB_OK_D} AND ${FINISHED}`;
     return (await sql.query(
       `SELECT d.*, w.episode, w.position_seconds, w.duration_seconds
        FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
@@ -1064,17 +1069,17 @@ export interface FilterOpts {
 }
 
 /** Prime Video-style combinable filters over the full catalog. */
-export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaRow[]; total: number }> {
+export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaRow[]; total: number; suggestions: { id: string; title: string }[] }> {
   const { q, genre, trope, platform, minRating, epRange, onlyWithVideos, onlyWithSubtitles = false, sort, page, perPage, hideDm = false } = opts;
-  return cached(`browsef:${q}|${genre}|${trope}|${platform}|${minRating}|${epRange ?? ""}|${onlyWithVideos ? 1 : 0}|${onlyWithSubtitles ? 1 : 0}|${sort ?? ""}|${page}|${perPage}|${hideDm ? 1 : 0}`, async (): Promise<{ dramas: DramaRow[]; total: number }> => {
+  return cached(`browsef:${q}|${genre}|${trope}|${platform}|${minRating}|${epRange ?? ""}|${onlyWithVideos ? 1 : 0}|${onlyWithSubtitles ? 1 : 0}|${sort ?? ""}|${page}|${perPage}|${hideDm ? 1 : 0}`, async (): Promise<{ dramas: DramaRow[]; total: number; suggestions: { id: string; title: string }[] }> => {
   const params: (string | number)[] = [];
   const where: string[] = ["COALESCE(is_duplicate,0) = 0"];
 
   if (hideDm) where.push(NO_DM);
 
   if (q) {
-    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
-    where.push(`(title ILIKE $${params.length - 2} OR synopsis ILIKE $${params.length - 1} OR cast_data ILIKE $${params.length})`);
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`, q);
+    where.push(`(title ILIKE $${params.length - 3} OR synopsis ILIKE $${params.length - 2} OR cast_data ILIKE $${params.length - 1} OR similarity(title, $${params.length}) > 0.25)`);
   }
   if (genre) {
     params.push(`%"${genre.replace(/"/g, '\\"')}"%`);
@@ -1098,22 +1103,36 @@ export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaR
   if (onlyWithVideos) where.push("has_videos = 1");
   if (onlyWithSubtitles) where.push("has_subtitles = 1");
 
-  const orderBy =
+  let orderBy =
     sort === "rating" ? "imdb_wr DESC NULLS LAST"
     : sort === "az" ? "title ASC"
     : sort === "za" ? "title DESC"
     : "scraped_at DESC";
+  const relParams: (string | number)[] = [];
+  if (q && (!sort || sort === "newest")) {
+    relParams.push(`${q}%`, `%${q}%`, q);
+    const base = params.length;
+    orderBy = `CASE WHEN title ILIKE $${base + 1} THEN 0 WHEN title ILIKE $${base + 2} THEN 1 ELSE 2 END, similarity(title, $${base + 3}) DESC, imdb_wr DESC NULLS LAST, scraped_at DESC`;
+  }
 
   const whereSql = where.join(" AND ");
   const offset = (page - 1) * perPage;
   const [dramas, countRows] = await Promise.all([
     sql.query(
-      `SELECT ${CARD_COLS} FROM dramas WHERE ${whereSql} ORDER BY ${orderBy} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-      [...params, perPage, offset]
+      `SELECT ${CARD_COLS} FROM dramas WHERE ${whereSql} ORDER BY ${orderBy} LIMIT $${params.length + relParams.length + 1} OFFSET $${params.length + relParams.length + 2}`,
+      [...params, ...relParams, perPage, offset]
     ),
     sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${whereSql}`, params),
   ]);
-  return { dramas: dramas as DramaRow[], total: Number((countRows as { c: string }[])[0]?.c ?? 0) };
+  const total = Number((countRows as { c: string }[])[0]?.c ?? 0);
+  let suggestions: { id: string; title: string }[] = [];
+  if (q && total === 0) {
+    suggestions = (await sql.query(
+      `SELECT id, title FROM dramas WHERE COALESCE(is_duplicate,0) = 0 AND similarity(title, $1) > 0.15 ORDER BY similarity(title, $1) DESC LIMIT 3`,
+      [q]
+    )) as { id: string; title: string }[];
+  }
+  return { dramas: dramas as DramaRow[], total, suggestions };
   })();
 }
 
@@ -1138,4 +1157,59 @@ export async function getHiddenGems(limit = 12, hideDm = false): Promise<DramaRo
     return [];
   }
   })();
+}
+
+
+/** Watchable canonical dramas added in the last 7 days (Monday intake signal). */
+export async function getNewThisWeekCount(hideDm = false): Promise<number> {
+  return cached(`newweek:${hideDm ? 1 : 0}`, async (): Promise<number> => {
+    try {
+      const rows = (await sql.query(
+        `SELECT COUNT(*) AS c FROM dramas
+         WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1
+           AND scraped_at::timestamp >= NOW() - INTERVAL '7 days'
+           ${hideDm ? `AND ${NO_DM}` : ""}`,
+        []
+      )) as { c: string }[];
+      return Number(rows[0]?.c ?? 0);
+    } catch {
+      return 0;
+    }
+  })();
+}
+
+export interface WatchStats {
+  started: number;
+  finished: number;
+  episodesWatched: number;
+  watchSeconds: number;
+  activeThisWeek: number;
+}
+
+/** Personal watch stats derived from watch_progress (one row per drama). */
+export async function getWatchStats(): Promise<WatchStats> {
+  const empty: WatchStats = { started: 0, finished: 0, episodesWatched: 0, watchSeconds: 0, activeThisWeek: 0 };
+  try {
+    const rows = (await sql`
+      SELECT
+        COUNT(*) AS started,
+        COUNT(*) FILTER (WHERE d.episode_count IS NOT NULL AND w.episode >= d.episode_count AND w.duration_seconds > 0 AND w.position_seconds >= 0.95 * w.duration_seconds) AS finished,
+        COALESCE(SUM(w.episode - 1 + CASE WHEN w.duration_seconds > 0 THEN w.position_seconds::float / w.duration_seconds ELSE 0 END), 0) AS episodes,
+        COALESCE(SUM(CASE WHEN w.duration_seconds > 0 THEN (w.episode - 1) * w.duration_seconds + w.position_seconds ELSE w.position_seconds END), 0) AS seconds,
+        COUNT(*) FILTER (WHERE w.updated_at >= NOW() - INTERVAL '7 days') AS active_week
+      FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
+      WHERE COALESCE(d.is_duplicate,0) = 0
+    `) as { started: string; finished: string; episodes: string; seconds: string; active_week: string }[];
+    const r = rows[0];
+    if (!r) return empty;
+    return {
+      started: Number(r.started),
+      finished: Number(r.finished),
+      episodesWatched: Math.round(Number(r.episodes)),
+      watchSeconds: Math.round(Number(r.seconds)),
+      activeThisWeek: Number(r.active_week),
+    };
+  } catch {
+    return empty;
+  }
 }

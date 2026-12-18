@@ -48,6 +48,7 @@ export interface NetflixHomeData {
   trending: DramaRow[];
   top10: CardDrama[];
   freshArrivals: DramaRow[];
+  newThisWeek: number;
   hiddenGems: DramaRow[];
   genreRows: { genre: string; dramas: DramaRow[] }[];
   subtitled?: DramaRow[];
@@ -886,7 +887,7 @@ function StreamHomeView({
         )}
 
         {data.freshArrivals.length > 0 && (
-          <NfRow title="New Releases" href="/new">
+          <NfRow title={freshTitle("New Releases", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
             ))}
@@ -1263,7 +1264,7 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
         )}
 
         {data.freshArrivals.length > 0 && (
-          <DisneyRow title="New to ShortDrama" href="/new">
+          <DisneyRow title={freshTitle("New to ShortDrama", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
             ))}
@@ -1402,6 +1403,11 @@ function HomeModal({ data, s }: { data: NetflixHomeData; s: HomeState }) {
       onOpen={s.open}
     />
   );
+}
+
+/** Fresh-row title with this week's intake count. */
+function freshTitle(base: string, n: number): string {
+  return n > 0 ? `${base} · ${n.toLocaleString()} this week` : base;
 }
 
 /** Netflix-style "+ My List" toggle for card hover bars. */
@@ -1904,7 +1910,7 @@ function PrimeHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New Releases" href="/new">
+          <HomeRow title={freshTitle("New Releases", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -1993,7 +1999,7 @@ function AppleHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New Releases" href="/new" titleClass="text-2xl font-bold">
+          <HomeRow title={freshTitle("New Releases", data.newThisWeek)} href="/new" titleClass="text-2xl font-bold">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2035,7 +2041,7 @@ function MaxHomeView({ data }: { data: NetflixHomeData }) {
         )}
         <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="Just Added" href="/new">
+          <HomeRow title={freshTitle("Just Added", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2090,7 +2096,7 @@ function HuluHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New This Week" href="/new">
+          <HomeRow title={freshTitle("New This Week", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2131,7 +2137,7 @@ function CrunchyHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New Episodes" href="/new">
+          <HomeRow title={freshTitle("New Episodes", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2177,7 +2183,7 @@ function PeacockHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New on ShortDrama" href="/new">
+          <HomeRow title={freshTitle("New on ShortDrama", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2220,7 +2226,7 @@ function ParamountHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New Episodes" href="/new">
+          <HomeRow title={freshTitle("New Episodes", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2322,7 +2328,7 @@ function VikiHomeView({ data }: { data: NetflixHomeData }) {
           </HomeRow>
         )}
         {data.freshArrivals.length > 0 && (
-          <HomeRow title="New Releases" href="/new">
+          <HomeRow title={freshTitle("New Releases", data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2363,7 +2369,7 @@ function IndianAppHomeView({ data, theme }: { data: NetflixHomeData; theme: Site
         />
         <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
         {data.freshArrivals.length > 0 && (
-          <HomeRow title={cfg.freshLabel} href="/new">
+          <HomeRow title={freshTitle(cfg.freshLabel, data.newThisWeek)} href="/new">
             {data.freshArrivals.map((d) => (
               <Fragment key={d.id}>{card(d)}</Fragment>
             ))}
@@ -2542,6 +2548,16 @@ function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
                 {data.myList.slice(0, 8).map((d) => (
                   <Fragment key={d.id}>{card(d)}</Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+          {data.freshArrivals.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">{freshTitle("New this week", data.newThisWeek)}</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {data.freshArrivals.slice(0, 8).map((d) => (
+                  <YtCard key={d.id} drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />
                 ))}
               </div>
             </section>

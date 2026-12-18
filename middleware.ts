@@ -5,8 +5,10 @@ import { COOKIE_NAME, verifySessionToken } from "./lib/auth";
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Allow the login page and its API through
-  if (pathname === "/login" || pathname === "/api/auth") {
+  // Allow the login page and its API through. /api/poster is also public:
+  // the next/image optimizer fetches it server-side without cookies, and
+  // the route only proxies allowlisted public poster hosts.
+  if (pathname === "/login" || pathname === "/api/auth" || pathname === "/api/poster") {
     return NextResponse.next();
   }
 

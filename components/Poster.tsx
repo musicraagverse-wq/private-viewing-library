@@ -35,10 +35,13 @@ export function Poster({
   className?: string;
   sizes?: string;
 }) {
-  // res.chartdrama.com throws random 403s (~2 in 3 requests as of 2026-10-15),
-  // which next/image surfaces as a broken tile with no fallback. Retry up to
-  // 3 times with backoff (a retry usually succeeds), then degrade to a title
-  // card instead of an empty tile.
+  // res.chartdrama.com is hotlink-protected (403 without a chartdrama.com
+  // Referer; verified 2026-12-19). Route those through /api/poster, which
+  // fetches upstream with the right Referer. Other hosts load directly;
+  // retry up to 3 times with backoff, then degrade to a title card.
+  const proxied = posterUrl?.includes("res.chartdrama.com")
+    ? `/api/poster?u=${encodeURIComponent(posterUrl)}`
+    : posterUrl;
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
 
@@ -48,7 +51,7 @@ export function Poster({
 
   return (
     <Image
-      src={attempt === 0 ? posterUrl : `${posterUrl}${posterUrl.includes("?") ? "&" : "?"}retry=${attempt}`}
+      src={attempt === 0 ? proxied! : `${proxied}${proxied!.includes("?") ? "&" : "?"}retry=${attempt}`}
       alt={title}
       loading="lazy"
       fill

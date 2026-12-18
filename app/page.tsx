@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, getSubtitledDramas, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, getSubtitledDramas, getNewThisWeekCount, getWatchStats, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
 import { dailyShuffle, istDayNumber, istTodayLabel } from "@/lib/daily";
 import { isSiteTheme } from "@/lib/theme";
 import { MOODS } from "@/lib/moods";
@@ -72,6 +72,8 @@ export default async function Home({
   let dailyPicks: Awaited<ReturnType<typeof getDailyPicks>> = [];
   let myList: Awaited<ReturnType<typeof getMyList>> = [];
   let becauseYouWatched: Awaited<ReturnType<typeof getBecauseYouWatched>> = null;
+  let newThisWeek = 0;
+  let watchStats: Awaited<ReturnType<typeof getWatchStats>> | null = null;
   let netflixData: NetflixHomeData | null = null;
   let dbError = false;
 
@@ -87,7 +89,7 @@ export default async function Home({
     ]);
     if (!q && !platform && page === 1) {
       // Independent sections — one failing query must not kill the others.
-      const [cw, tr, ft, hg, dp, ml, byw] = await Promise.allSettled([
+      const [cw, tr, ft, hg, dp, ml, byw, nw, ws] = await Promise.allSettled([
         getContinueWatching(12, hideDm),
         getTrending(18, hideDm),
         getFeaturedDrama(rotationSlot()),
@@ -95,7 +97,11 @@ export default async function Home({
         getDailyPicks(18, hideDm),
         getMyList(24),
         getBecauseYouWatched(hideDm),
+        getNewThisWeekCount(hideDm),
+        getWatchStats(),
       ]);
+      newThisWeek = nw.status === "fulfilled" ? nw.value : 0;
+      watchStats = ws.status === "fulfilled" ? ws.value : null;
       continueWatching = cw.status === "fulfilled" ? cw.value : [];
       trending = tr.status === "fulfilled" ? tr.value : [];
       featured = ft.status === "fulfilled" ? ft.value : null;
@@ -104,11 +110,10 @@ export default async function Home({
       myList = ml.status === "fulfilled" ? ml.value : [];
       becauseYouWatched = byw.status === "fulfilled" ? byw.value : null;
 
-      // Home shows only dramas with a working thumbnail: poster present
-      // and not on the dead res.chartdrama.com host (403s). Posterless
-      // dramas stay in browse/search/watch — just never on home.
-      const hasThumb = (d: { poster_url?: string | null }) =>
-        !!d.poster_url && !d.poster_url.includes("res.chartdrama.com");
+      // Home shows only dramas with a thumbnail. res.chartdrama.com
+      // posters load via the /api/poster proxy (hotlink Referer), so only
+      // truly posterless dramas are excluded from home.
+      const hasThumb = (d: { poster_url?: string | null }) => !!d.poster_url;
       continueWatching = continueWatching.filter(hasThumb).slice(0, 10);
       trending = trending.filter(hasThumb).slice(0, 12);
       freshArrivals = freshArrivals.filter(hasThumb).slice(0, 12);
@@ -164,6 +169,7 @@ export default async function Home({
           dailyLabel: istTodayLabel(),
           trending,
           top10: topImdb.slice(0, 10),
+          newThisWeek,
           freshArrivals,
           hiddenGems,
           genreRows:
@@ -204,6 +210,26 @@ export default async function Home({
 
           {/* Continue Watching */}
           {continueWatching.length > 0 && <ContinueWatching items={continueWatching} />}
+
+          {/* Watch stats */}
+          {watchStats && watchStats.started > 0 && (
+            <section aria-label="Your watch stats">
+              <h2 className="mb-3 text-xl font-bold tracking-tight sm:text-2xl">Your Watch Stats</h2>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: "Watch time", value: watchStats.watchSeconds >= 86400 ? `${Math.floor(watchStats.watchSeconds / 86400)}d ${Math.round((watchStats.watchSeconds % 86400) / 3600)}h` : `${(watchStats.watchSeconds / 3600).toFixed(1)} hrs` },
+                  { label: "Episodes watched", value: watchStats.episodesWatched.toLocaleString() },
+                  { label: "Dramas finished", value: watchStats.finished.toLocaleString() },
+                  { label: "Active this week", value: `${watchStats.activeThisWeek.toLocaleString()} ${watchStats.activeThisWeek === 1 ? "drama" : "dramas"}` },
+                ].map((st) => (
+                  <div key={st.label} className="rounded-2xl border border-border bg-surface p-4">
+                    <p className="text-2xl font-extrabold text-primary">{st.value}</p>
+                    <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted">{st.label}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* My List */}
           {myList.length > 0 && (
@@ -330,7 +356,7 @@ export default async function Home({
 
           {/* New arrivals */}
           {freshArrivals.length > 0 && (
-            <Rail title="New Arrivals" href="/new">
+            <Rail title="New Arrivals" subtitle={newThisWeek > 0 ? `${newThisWeek.toLocaleString()} added this week` : undefined} href="/new">
               {freshArrivals.map((d) => (
                 <DramaCard key={d.id} drama={d} fixedWidth />
               ))}

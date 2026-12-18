@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getNewArrivals, hideDailymotion } from "@/lib/db";
+import { getNewArrivals, getNewThisWeekCount, hideDailymotion } from "@/lib/db";
 import DramaCard from "@/components/DramaCard";
 import Pagination from "@/components/Pagination";
 
@@ -17,7 +17,10 @@ export default async function NewArrivalsPage({
   const tab = (TABS as readonly string[]).includes(source) ? source : "all";
   const page = Math.max(1, parseInt(searchParams?.page ?? "1", 10) || 1);
 
-  const { dramas, total } = await getNewArrivals(tab, page, PER_PAGE, hideDailymotion());
+  const [{ dramas, total }, newThisWeek] = await Promise.all([
+    getNewArrivals(tab, page, PER_PAGE, hideDailymotion()),
+    getNewThisWeekCount(hideDailymotion()),
+  ]);
 
   const hrefWith = (s: string, p: number) => `/new?source=${s}&page=${p}`;
 
@@ -26,6 +29,11 @@ export default async function NewArrivalsPage({
       <h1 className="text-3xl font-bold sm:text-4xl">New Arrivals</h1>
       <p className="mt-2 text-sm text-muted">
         The latest dramas added to your collection, newest first.
+        {newThisWeek > 0 && (
+          <span className="ml-2 rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-bold text-primary">
+            {newThisWeek.toLocaleString()} added this week
+          </span>
+        )}
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">

@@ -35,6 +35,7 @@ export default async function BrowsePage({
 
   let dramas: Awaited<ReturnType<typeof browseFiltered>>["dramas"] = [];
   let total = 0;
+  let suggestions: { id: string; title: string }[] = [];
   let genres: Awaited<ReturnType<typeof getGenres>> = [];
   let tropes: Awaited<ReturnType<typeof getTropes>> = [];
   let platforms: Awaited<ReturnType<typeof getPlatforms>> = [];
@@ -49,6 +50,7 @@ export default async function BrowsePage({
     ]);
     dramas = result.dramas;
     total = result.total;
+    suggestions = result.suggestions;
     genres = g;
     tropes = t;
     platforms = p;
@@ -83,6 +85,20 @@ export default async function BrowsePage({
           <p className="mx-auto mt-2 max-w-md text-sm text-muted">
             Try removing a filter or two — especially the rating and trope filters, which narrow things fast.
           </p>
+          {suggestions.length > 0 && (
+            <p className="mt-4 text-sm text-muted">
+              Did you mean{" "}
+              {suggestions.map((s, i) => (
+                <span key={s.id}>
+                  {i > 0 && " · "}
+                  <Link href={`/browse?q=${encodeURIComponent(s.title)}`} className="font-semibold text-primary hover:underline">
+                    {s.title}
+                  </Link>
+                </span>
+              ))}
+              ?
+            </p>
+          )}
           <Link href="/browse" className="mt-4 inline-block rounded-full bg-primary px-6 py-2 text-sm font-bold text-white hover:bg-primaryhover">
             Clear all filters
           </Link>
