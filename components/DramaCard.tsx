@@ -17,7 +17,9 @@ export type DramaRow = {
 
 export function dailymotionId(alt: string | null): string | null {
   if (!alt) return null;
-  const m = alt.match(/^dailymotion:(.+)$/);
+  // Segment-aware: alt_source may carry "|"-separated markers
+  // (e.g. "dailymotion:{id}|vibeshort:{platform}").
+  const m = alt.match(/(?:^|\|)dailymotion:([^|]+)/);
   return m ? m[1] : null;
 }
 

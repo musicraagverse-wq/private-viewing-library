@@ -30,6 +30,7 @@ export default function WatchClient({
   resumeAt,
   upNext,
   source,
+  vsMapped,
   episodeIds,
   genres,
   tropes,
@@ -53,6 +54,8 @@ export default function WatchClient({
   upNext: UpNextItem[];
   /** Row source; resolvable rows fetch a fresh stream at watch time. */
   source: string | null;
+  /** True for VibeShort-mapped rows (fresh stream resolved via /api/stream). */
+  vsMapped?: boolean;
   /** Parsed episode_ids map, or null when the row has none. */
   episodeIds: Record<string, number> | null;
   genres: string[];
@@ -76,10 +79,11 @@ export default function WatchClient({
   const [theater, setTheater] = useState(false);
   const isLastEp = totalEps > 0 && episode >= totalEps;
 
-  // Resolvable rows (anydrama/dramadb with stored episodeIds) never play the
-  // stored URL — it expires ~6h after issue. Resolve fresh per episode.
+  // Resolvable rows (anydrama/dramadb or VibeShort-mapped, with stored
+  // episodeIds) never play the stored URL — it expires hours after issue.
+  // Resolve fresh per episode.
   const resolvable =
-    isResolvableSource(source) &&
+    (isResolvableSource(source) || !!vsMapped) &&
     episodeIds != null &&
     episodeIds[String(episode)] != null;
   const { status, stream, error, retry } = useResolvedStream(

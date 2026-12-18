@@ -27,6 +27,33 @@ export function isResolvableSource(source: string | null | undefined): boolean {
   return !!source && (RESOLVABLE_SOURCES as readonly string[]).includes(source);
 }
 
+/**
+ * VibeShort-mapped rows: stored stream URLs expired (signed keys live ~7h),
+ * so the row carries a "vibeshort:{platform}" marker in alt_source plus an
+ * episode_ids map whose value is the VibeShort drama id (same for every
+ * episode). /api/stream resolves a fresh URL from the VibeShort detail API
+ * at watch time. The marker is segment-aware so it can coexist with a
+ * "dailymotion:{id}" fallback segment in alt_source.
+ */
+export const VIBESHORT_PLATFORMS = [
+  "reelshort", "cubetv", "stardusttv", "blinkdrama", "melolo", "netshort",
+  "dramawave", "moboreels", "flextv", "dramabox", "shortmax", "vibeshort",
+  "storyreel", "dramarush", "flickreel", "anyreel", "kalostv", "sixthshort",
+] as const;
+
+export function parseVibeShortMarker(
+  altSource: string | null | undefined
+): string | null {
+  if (!altSource) return null;
+  const m = altSource.match(/(?:^|\|)vibeshort:([a-z0-9-]+)/);
+  if (!m) return null;
+  return (VIBESHORT_PLATFORMS as readonly string[]).includes(m[1]) ? m[1] : null;
+}
+
+export function isVibeShortMapped(altSource: string | null | undefined): boolean {
+  return parseVibeShortMarker(altSource) != null;
+}
+
 export class StreamResolveError extends Error {
   code: string;
   retryable: boolean;

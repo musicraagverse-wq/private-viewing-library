@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getDrama, getProgress, getWatchedEpisodes, browseDramas, hideDailymotion } from "@/lib/db";
 import { canonicalizeTagList } from "@/lib/tag-mapping";
 import { parseEpisodeUrls, parseEpisodeIds, dailymotionId } from "@/lib/types";
-import { isResolvableSource } from "@/lib/stream";
+import { isResolvableSource, isVibeShortMapped } from "@/lib/stream";
 import WatchClient from "./WatchClient";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +25,14 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
 
   const urls = parseEpisodeUrls(drama.episode_urls);
   const episodeIds = parseEpisodeIds(drama.episode_ids);
-  // Resolvable rows (anydrama/dramadb with stored episodeIds): episode count
-  // comes from the map (stored URLs are sparse/expired), and no stored URL is
-  // passed down — the client resolves a fresh stream at watch time.
+  // Resolvable rows (anydrama/dramadb with stored episodeIds, or
+  // VibeShort-mapped rows): episode count comes from the map (stored URLs
+  // are sparse/expired), and no stored URL is passed down — the client
+  // resolves a fresh stream at watch time.
+  const vsMapped = isVibeShortMapped(drama.alt_source);
   const resolvable =
-    isResolvableSource(drama.source) && Object.keys(episodeIds).length > 0;
+    (isResolvableSource(drama.source) || vsMapped) &&
+    Object.keys(episodeIds).length > 0;
   const totalEps = resolvable
     ? Object.keys(episodeIds).length
     : urls.length || drama.episode_count || 0;
@@ -124,6 +127,7 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
         resumeAt={resumeAt}
         upNext={upNext}
         source={drama.source}
+        vsMapped={vsMapped}
         episodeIds={resolvable ? episodeIds : null}
         genres={canonGenreNames}
         tropes={canonTropeNames}

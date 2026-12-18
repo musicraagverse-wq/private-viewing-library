@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDrama } from "@/lib/db";
 import { parseEpisodeIds } from "@/lib/types";
-import { isResolvableSource } from "@/lib/stream";
+import { isResolvableSource, parseVibeShortMarker } from "@/lib/stream";
 
 export const dynamic = "force-dynamic";
 
 const PLAY_API = "https://api.any-drama.com/api/play";
+const VIBESHORT_API = "https://vibeshort.org/api";
 const UPSTREAM_TIMEOUT_MS = 8000;
 
 /**
@@ -30,11 +31,75 @@ export async function GET(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "db unavailable" }, { status: 503 });
   }
-  if (!drama || !isResolvableSource(drama.source)) {
+  if (!drama) {
     return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
   }
   const episodeId = parseEpisodeIds(drama.episode_ids)[String(episode)];
   if (!episodeId) {
+    return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
+  }
+
+  // VibeShort-mapped rows: episodeId is the VibeShort drama id; resolve a
+  // fresh stream from the detail API. The detail API wraps streams in a
+  // proxy URL — return the inner CDN URL directly (the proxy is slow and
+  // flaky; the signed inner URL plays fine and is re-minted per resolve).
+  const vsPlatform = parseVibeShortMarker(drama.alt_source);
+  if (vsPlatform) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+      try {
+        const res = await fetch(
+          `${VIBESHORT_API}/${vsPlatform}/detail/${episodeId}?lang=en`,
+          { signal: controller.signal, headers: { Accept: "application/json" } }
+        );
+        if (res.status === 404) {
+          return NextResponse.json(
+            { error: "episode_unavailable", retryable: false },
+            { status: 404 }
+          );
+        }
+        if (!res.ok) continue;
+        const data: any = await res.json().catch(() => null);
+        const eps = Array.isArray(data?.data?.episodes) ? data.data.episodes : [];
+        const epEntry =
+          eps.find((e: any) => e && Number(e.ep) === episode) ?? eps[episode - 1];
+        const rawUrl =
+          epEntry && typeof epEntry.url === "string" ? epEntry.url : null;
+        if (!rawUrl) {
+          return NextResponse.json(
+            { error: "episode_unavailable", retryable: false },
+            { status: 404 }
+          );
+        }
+        let url = rawUrl;
+        const innerAt = rawUrl.indexOf("url=");
+        if (innerAt >= 0) {
+          try {
+            url = decodeURIComponent(rawUrl.slice(innerAt + 4));
+          } catch {}
+        }
+        const out = NextResponse.json({
+          url,
+          format: "hls",
+          expiresAt: null,
+          subtitles: [],
+        });
+        out.headers.set("Cache-Control", "no-store");
+        return out;
+      } catch {
+        // fall through to retry / 504
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return NextResponse.json(
+      { error: "upstream_unavailable", retryable: true },
+      { status: 504 }
+    );
+  }
+
+  if (!isResolvableSource(drama.source)) {
     return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
   }
 

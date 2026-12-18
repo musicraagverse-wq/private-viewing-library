@@ -4,7 +4,7 @@ import { redirect, notFound } from "next/navigation";
 import { getDrama, getProgress, getRelatedDramas, getWatchedEpisodes, hideDailymotion } from "@/lib/db";
 import { canonicalizeTagList } from "@/lib/tag-mapping";
 import { parseEpisodeUrls, parseEpisodeIds, dailymotionId } from "@/lib/types";
-import { isResolvableSource } from "@/lib/stream";
+import { isResolvableSource, isVibeShortMapped } from "@/lib/stream";
 import DramaCard from "@/components/DramaCard";
 import DramaHero from "@/components/DramaHero";
 import PlatformMark from "@/components/PlatformMark";
@@ -51,8 +51,10 @@ export default async function DramaDetail({ params }: { params: { id: string } }
 
   const urls = parseEpisodeUrls(drama.episode_urls);
   const episodeIds = parseEpisodeIds(drama.episode_ids);
+  const vsMapped = isVibeShortMapped(drama.alt_source);
   const resolvable =
-    isResolvableSource(drama.source) && Object.keys(episodeIds).length > 0;
+    (isResolvableSource(drama.source) || vsMapped) &&
+    Object.keys(episodeIds).length > 0;
   const epCount = resolvable
     ? Object.keys(episodeIds).length
     : urls.length || drama.episode_count || 0;
@@ -129,6 +131,7 @@ export default async function DramaDetail({ params }: { params: { id: string } }
         dailymotionId={dmHidden ? null : dm}
         dmHidden={dmHidden}
         source={drama.source}
+        vsMapped={vsMapped}
         episodeIds={resolvable ? episodeIds : null}
         watchedEpisodes={watched}
       />

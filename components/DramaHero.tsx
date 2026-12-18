@@ -33,6 +33,7 @@ export default function DramaHero({
   dailymotionId,
   dmHidden,
   source,
+  vsMapped,
   episodeIds,
   watchedEpisodes,
 }: {
@@ -50,6 +51,8 @@ export default function DramaHero({
   dmHidden?: boolean;
   /** Row source; resolvable rows fetch a fresh stream at watch time. */
   source: string | null;
+  /** True for VibeShort-mapped rows (fresh stream resolved via /api/stream). */
+  vsMapped?: boolean;
   /** Parsed episode_ids map, or null when the row has none. */
   episodeIds: Record<string, number> | null;
   /** Episodes the user has watched (checkmarks), from watch_progress. */
@@ -63,7 +66,7 @@ export default function DramaHero({
   // Resolvable rows: episode count from the map, fresh stream per episode
   // (resolved at watch time on /watch — never a stored URL here).
   const resolvable =
-    isResolvableSource(source) &&
+    (isResolvableSource(source) || !!vsMapped) &&
     episodeIds != null &&
     Object.keys(episodeIds).length > 0;
   const hasVideo = episodeUrls.length > 0 || resolvable;
@@ -78,7 +81,7 @@ export default function DramaHero({
   };
 
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-border">
+    <section className="nf-drama-hero relative overflow-hidden rounded-2xl border border-border">
       {/* Ambient backdrop: blurred poster */}
       {posterUrl && !backdropFailed && (
         <div className="absolute inset-0" aria-hidden="true">
@@ -86,7 +89,7 @@ export default function DramaHero({
             src={posterUrl}
             alt=""
             onError={() => setBackdropFailed(true)}
-            className="h-full w-full scale-110 object-cover blur-2xl brightness-[0.35] saturate-150"
+            className="nf-backdrop-img h-full w-full scale-110 object-cover blur-2xl brightness-[0.35] saturate-150"
           />
         </div>
       )}
@@ -101,7 +104,7 @@ export default function DramaHero({
             </div>
           </div>
           <div className="flex-1">
-            <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{title}</h1>
+            <h1 className="nf-drama-title text-2xl font-extrabold text-white sm:text-3xl">{title}</h1>
             <div className="mt-2 text-sm font-semibold text-primary">
               {platform ? <PlatformMark platform={platform} /> : ""}
             </div>
@@ -113,7 +116,7 @@ export default function DramaHero({
               {hasVideo ? (
                 <Link
                   href={`/watch/${encodeURIComponent(dramaId)}/${resumeEp}`}
-                  className="inline-block rounded-full bg-primary px-8 py-3 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:bg-primaryhover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="nf-play-btn inline-block rounded-full bg-primary px-8 py-3 text-sm font-bold text-white shadow-lg shadow-primary/30 transition hover:bg-primaryhover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   ▶ {hasProgress ? `Resume EP ${resumeEp}` : "Watch All Episodes"}
                 </Link>

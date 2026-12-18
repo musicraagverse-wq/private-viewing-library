@@ -58,6 +58,8 @@ export function parseEpisodeIds(raw: string | null): Record<string, number> {
 
 export function dailymotionId(altSource: string | null): string | null {
   if (!altSource) return null;
-  const m = altSource.match(/^dailymotion:(.+)$/);
+  // Segment-aware: alt_source may carry several "|"-separated markers
+  // (e.g. "dailymotion:{id}|vibeshort:{platform}").
+  const m = altSource.match(/(?:^|\|)dailymotion:([^|]+)/);
   return m ? m[1] : null;
 }
