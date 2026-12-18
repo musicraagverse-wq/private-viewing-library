@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { DramaRow, WatchProgress } from "./types";
 import { resolveTag, rawLabelsFor } from "./tag-mapping";
 
@@ -222,6 +223,115 @@ export async function saveProgress(dramaId: string, episode: number, positionSec
 
 export async function deleteProgress(dramaId: string): Promise<void> {
   await sql`DELETE FROM watch_progress WHERE drama_id = ${dramaId}`;
+}
+
+/**
+ * Per-drama watched fraction (0..1) for progress bars on cards site-wide.
+ * Fraction = completed episodes + current-episode position, over the
+ * drama's episode count. Finished dramas (>= 99.5%) are omitted.
+ * React-cached per request; watch_progress is small (one row per drama).
+ */
+export const getProgressMap = cache(async (): Promise<Record<string, number>> => {
+  try {
+    const rows = (await sql`
+      SELECT w.drama_id, w.episode, w.position_seconds, w.duration_seconds, d.episode_count
+      FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
+    `) as { drama_id: string; episode: number; position_seconds: number; duration_seconds: number | null; episode_count: number | null }[];
+    const out: Record<string, number> = {};
+    for (const r of rows) {
+      const count = Math.max(r.episode_count ?? 0, r.episode, 1);
+      const inEp = r.duration_seconds && r.duration_seconds > 0
+        ? Math.min(1, Math.max(0, r.position_seconds / r.duration_seconds))
+        : 0;
+      const frac = Math.min(1, ((r.episode - 1) + inEp) / count);
+      if (frac >= 0.005 && frac < 0.995) out[r.drama_id] = frac;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+});
+
+/** "My List": favourites + watch-later merged, newest save first, deduped. */
+export async function getMyList(limit = 20): Promise<DramaRow[]> {
+  try {
+    await ensureSavedTable();
+    const rows = (await sql.query(
+      `SELECT ${CARD_COLS.replace(/(\w+)/g, "d.$1")}, MAX(s.added_at) AS saved_at
+       FROM saved_dramas s JOIN dramas d ON d.id = s.drama_id
+       WHERE COALESCE(d.is_duplicate,0) = 0
+       GROUP BY ${CARD_COLS.replace(/(\w+)/g, "d.$1")}
+       ORDER BY saved_at DESC LIMIT $1`,
+      [limit]
+    )) as DramaRow[];
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * "Because you watched X": related dramas for the most recently watched
+ * title, reusing the drama-page related engine. Null when no history.
+ */
+export async function getBecauseYouWatched(
+  hideDm = false
+): Promise<{ sourceTitle: string; sourceId: string; dramas: DramaRow[] } | null> {
+  try {
+    const rows = (await sql`
+      SELECT d.id, d.title, d.genres, d.tropes, d.cast_data
+      FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
+      ORDER BY w.updated_at DESC LIMIT 1
+    `) as { id: string; title: string; genres: string | null; tropes: string | null; cast_data: string | null }[];
+    const src = rows[0];
+    if (!src) return null;
+    const parse = (raw: string | null): string[] => {
+      try {
+        const v = JSON.parse(raw || "[]");
+        return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+      } catch {
+        return [];
+      }
+    };
+    const actors = parse(src.cast_data).slice(0, 6);
+    const dramas = await getRelatedDramas(src.id, parse(src.genres), parse(src.tropes), actors, 14, hideDm);
+    if (dramas.length === 0) return null;
+    return { sourceTitle: src.title, sourceId: src.id, dramas };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Episode-1 preview URLs for hero autoplay: stored-URL rows get their
+ * first episode URL; resolvable rows return null (client resolves fresh).
+ */
+export async function getHeroPreviewUrls(
+  ids: string[]
+): Promise<Record<string, { url: string; format: "hls" | "mp4" } | null>> {
+  const out: Record<string, { url: string; format: "hls" | "mp4" } | null> = {};
+  if (ids.length === 0) return out;
+  try {
+    const { parseEpisodeUrls } = await import("./types");
+    const rows = (await sql.query(
+      `SELECT id, episode_urls, source, alt_source FROM dramas WHERE id = ANY($1)`,
+      [ids]
+    )) as { id: string; episode_urls: string | null; source: string | null; alt_source: string | null }[];
+    for (const r of rows) {
+      const resolvable =
+        r.source === "anydrama" || r.source === "dramadb" || (r.alt_source ?? "").includes("vibeshort:");
+      if (resolvable) {
+        out[r.id] = null;
+        continue;
+      }
+      const urls = parseEpisodeUrls(r.episode_urls);
+      const url = urls[0] ?? null;
+      out[r.id] = url
+        ? { url, format: url.includes(".m3u8") ? "hls" : "mp4" }
+        : null;
+    }
+  } catch {}
+  return out;
 }
 
 export async function getStats(): Promise<{ total: number; withVideos: number; withAlt: number }> {
@@ -749,7 +859,7 @@ export async function getFeaturedDrama(slot = 0): Promise<DramaRow | null> {
   try {
     const rows = (await sql`
       SELECT id, title, poster_url, synopsis, platform, episode_count,
-             genres, has_videos, alt_source, imdb_wr, imdb_rating, imdb_votes
+             genres, has_videos, alt_source, imdb_wr, imdb_rating, imdb_votes, source
       FROM dramas
       WHERE COALESCE(is_duplicate,0) = 0
         AND has_videos = 1

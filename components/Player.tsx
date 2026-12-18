@@ -124,6 +124,8 @@ export default function Player({
   onClose,
   onTheaterChange,
   fullWidthBar,
+  onSnapshot,
+  onPopOut,
 }: {
   dramaId: string;
   episode: number;
@@ -144,6 +146,10 @@ export default function Player({
       (viewport minus the 400px sidebar), not just the video frame. The
       homepage hero keeps the bar inside the frame. */
   fullWidthBar?: boolean;
+  /** Playback snapshot for the floating mini-player handoff. */
+  onSnapshot?: (s: { position: number; playing: boolean; ended: boolean }) => void;
+  /** Pop out into the floating mini-player (watch page only). */
+  onPopOut?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -165,9 +171,14 @@ export default function Player({
   const [flash, setFlash] = useState<"-10" | "+10" | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Playback speed: cycles 0.5 / 0.75 / 1 / 1.25 / 1.5 / 2, default 1x.
+  // Persisted across episodes and sessions (sd_speed).
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-  const [rate, setRate] = useState(1);
-  const rateRef = useRef(1);
+  const [rate, setRate] = useState(() => {
+    if (typeof window === "undefined") return 1;
+    const v = parseFloat(localStorage.getItem("sd_speed") ?? "1");
+    return SPEEDS.includes(v) ? v : 1;
+  });
+  const rateRef = useRef(rate);
   // Theater mode: hides the sidebar for a distraction-free view (the player
   // itself is already full-height, so there is nothing wider to grow into).
   const [theater, setTheater] = useState(false);
@@ -326,9 +337,13 @@ export default function Player({
   useEffect(() => {
     const id = setInterval(() => {
       const v = videoRef.current;
-      if (v && !v.paused && !v.ended) save(v.currentTime);
+      if (v && !v.paused && !v.ended) {
+        save(v.currentTime);
+        onSnapshot?.({ position: v.currentTime, playing: true, ended: false });
+      }
     }, 10000);
     return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [save]);
 
   function toggle() {
@@ -407,6 +422,9 @@ export default function Player({
     const next = SPEEDS[(idx + 1) % SPEEDS.length];
     rateRef.current = next;
     setRate(next);
+    try {
+      localStorage.setItem("sd_speed", String(next));
+    } catch {}
     if (video) video.playbackRate = next;
     pokeControls();
   }
@@ -418,6 +436,76 @@ export default function Player({
     video.currentTime = ((e.clientX - rect.left) / rect.width) * video.duration;
     pokeControls();
   }
+
+  // Keyboard shortcuts (Netflix-style). Ignored while typing or with
+  // modifier keys, so browser/OS shortcuts keep working.
+  const [showKeys, setShowKeys] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      const video = videoRef.current;
+      if (!video) return;
+      switch (e.key) {
+        case " ":
+        case "k":
+          e.preventDefault();
+          toggle();
+          break;
+        case "ArrowLeft":
+        case "j":
+          e.preventDefault();
+          seek(-10);
+          break;
+        case "ArrowRight":
+        case "l":
+          e.preventDefault();
+          seek(10);
+          break;
+        case "ArrowUp":
+          e.preventDefault();
+          if (episode > 1) onNavigate(episode - 1);
+          break;
+        case "ArrowDown":
+        case "n":
+          e.preventDefault();
+          if (totalEps === 0 || episode < totalEps) onNavigate(episode + 1);
+          break;
+        case "f":
+          toggleFullscreen();
+          break;
+        case "m":
+          toggleMute();
+          break;
+        case "t":
+          setTheater((v) => {
+            onTheaterChange?.(!v);
+            return !v;
+          });
+          pokeControls();
+          break;
+        case "?":
+          setShowKeys((v) => !v);
+          break;
+        case "Escape":
+          setShowKeys(false);
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episode, totalEps]);
+
+  // Final snapshot on unmount so the mini-player can take over mid-play.
+  useEffect(() => {
+    return () => {
+      const v = videoRef.current;
+      if (v) onSnapshot?.({ position: v.currentTime, playing: !v.paused && !v.ended, ended: v.ended });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div
@@ -446,6 +534,7 @@ export default function Player({
         }}
         onLoadedMetadata={(e) => {
           setDuration(e.currentTarget.duration || 0);
+          e.currentTarget.playbackRate = rateRef.current;
           if (!resumeDone.current && resumeAt > 0) {
             resumeDone.current = true;
             e.currentTarget.currentTime = resumeAt;
@@ -456,14 +545,17 @@ export default function Player({
           setPlaying(true);
           setStarted(true);
           pokeControls();
+          onSnapshot?.({ position: videoRef.current?.currentTime ?? 0, playing: true, ended: false });
         }}
         onPause={(e) => {
           setPlaying(false);
           save(e.currentTarget.currentTime, true);
           setControls(true);
+          onSnapshot?.({ position: e.currentTarget.currentTime, playing: false, ended: false });
         }}
         onEnded={(e) => {
           save(e.currentTarget.duration, true);
+          onSnapshot?.({ position: e.currentTarget.duration || 0, playing: false, ended: true });
           onEnded();
         }}
       >
@@ -654,11 +746,62 @@ export default function Player({
               </svg>
             </button>
           )}
+          {onPopOut && (
+            <button
+              onClick={() => {
+                const v = videoRef.current;
+                if (v) onSnapshot?.({ position: v.currentTime, playing: !v.paused && !v.ended, ended: v.ended });
+                onPopOut();
+              }}
+              className="rounded p-1.5 hover:bg-white/10"
+              aria-label="Mini player — keep watching while you browse"
+              title="Mini player"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-5 w-5" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="13" rx="2" />
+                <rect x="13" y="13" width="9" height="7" rx="1.5" fill="currentColor" stroke="none" />
+                <path d="M6 21h12" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+          <button
+            onClick={() => setShowKeys((v) => !v)}
+            className="rounded px-1.5 py-1 text-xs font-extrabold hover:bg-white/10"
+            aria-label="Keyboard shortcuts"
+            title="Keyboard shortcuts (?)"
+          >
+            ⌨
+          </button>
           <button onClick={toggleFullscreen} className="rounded p-1.5 text-base hover:bg-white/10" aria-label="Fullscreen">
             ⛶
           </button>
         </div>
       </div>
+      {showKeys && (
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setShowKeys(false)}>
+          <div className="w-full max-w-xs rounded-xl bg-black/90 p-5 text-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-3 text-sm font-extrabold uppercase tracking-wider">Keyboard shortcuts</h3>
+            <dl className="space-y-1.5 text-sm">
+              {[
+                ["Space / K", "Play · pause"],
+                ["← / J", "Back 10s"],
+                ["→ / L", "Forward 10s"],
+                ["↑", "Previous episode"],
+                ["↓ / N", "Next episode"],
+                ["F", "Fullscreen"],
+                ["M", "Mute"],
+                ["T", "Theater mode"],
+                ["?", "This panel"],
+              ].map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-4">
+                  <dt className="rounded bg-white/10 px-2 py-0.5 font-mono text-xs font-bold">{k}</dt>
+                  <dd className="text-white/80">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

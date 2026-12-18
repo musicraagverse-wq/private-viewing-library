@@ -4,6 +4,47 @@
 
 :root {
   color-scheme: dark;
+  /* Classic (Crimson Cinema) palette — RGB triplets for Tailwind alpha. */
+  --c-bg: 12 10 11;
+  --c-surface: 26 18 20;
+  --c-card: 38 22 25;
+  --c-border: 61 35 41;
+  --c-primary: 229 9 20;
+  --c-primaryhover: 246 18 29;
+  --c-primarydark: 139 10 18;
+  --c-danger: 255 69 58;
+  --c-text: 245 245 247;
+  --c-muted: 168 160 163;
+  --c-gold: 245 197 24;
+  --c-info: 86 153 255;
+}
+
+/* Netflix theme: neutral grays + Netflix red, site-wide. */
+html[data-theme="netflix"] {
+  --c-bg: 20 20 20;
+  --c-surface: 31 31 31;
+  --c-card: 35 35 35;
+  --c-border: 51 51 51;
+  --c-primary: 229 9 20;
+  --c-primaryhover: 246 18 29;
+  --c-primarydark: 176 6 16;
+  --c-text: 255 255 255;
+  --c-muted: 179 179 179;
+  --c-info: 84 185 197;
+}
+
+/* Max theme: black + silver surfaces, Hulu green primary, site-wide. */
+html[data-theme="max"] {
+  --c-bg: 0 0 0;
+  --c-surface: 22 22 22;
+  --c-card: 28 28 28;
+  --c-border: 44 44 44;
+  --c-primary: 14 159 110;
+  --c-primaryhover: 18 185 129;
+  --c-primarydark: 6 95 70;
+  --c-text: 255 255 255;
+  --c-muted: 161 161 166;
+  --c-info: 125 211 252;
 }
 
 body {
@@ -11,19 +52,19 @@ body {
 }
 
 ::selection {
-  background: rgba(229, 9, 20, 0.35);
+  background: rgb(var(--c-primary) / 0.35);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3D2329 transparent;
+  scrollbar-color: rgb(var(--c-border)) transparent;
 }
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #3D2329;
+  background: rgb(var(--c-border));
   border-radius: 8px;
 }
 
@@ -32,7 +73,7 @@ body {
 }
 .card-hover:hover {
   transform: scale(1.03);
-  box-shadow: 0 8px 24px rgba(229, 9, 20, 0.25);
+  box-shadow: 0 8px 24px rgb(var(--c-primary) / 0.25);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -45,7 +86,7 @@ body {
 
 /* Visible keyboard focus */
 :focus-visible {
-  outline: 2px solid #E50914;
+  outline: 2px solid rgb(var(--c-primary));
   outline-offset: 2px;
   border-radius: 4px;
 }

@@ -8,21 +8,20 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Crimson Cinema — deep charcoal-black with a warm undertone,
-        // bold crimson brand accent. Gold kept for ratings; danger is a
-        // brighter orange-red so it stays distinct from brand crimson.
-        bg: "#0C0A0B",          // primary background — near-black, warm
-        surface: "#1A1214",     // secondary surface — dark warm maroon
-        card: "#261619",        // elevated surface — warm dark maroon
-        border: "#3D2329",      // subtle borders — muted maroon-gray
-        primary: "#E50914",     // brand crimson — primary actions only
-        primaryhover: "#F6121D",// interactive hover — brighter crimson
-        primarydark: "#8B0A12", // deep crimson (gradients, depth)
-        danger: "#FF453A",      // destructive / error — brighter orange-red
-        text: "#F5F5F7",        // primary text (near-white)
-        muted: "#A8A0A3",       // secondary text (warm gray)
-        gold: "#f5c518",
-        info: "#5699FF",        // informational blue — sparing use
+        // Theme-driven palette: values live in CSS variables (globals.css)
+        // so Classic / Netflix / Max recolor the whole site, not just home.
+        bg: "rgb(var(--c-bg) / <alpha-value>)",
+        surface: "rgb(var(--c-surface) / <alpha-value>)",
+        card: "rgb(var(--c-card) / <alpha-value>)",
+        border: "rgb(var(--c-border) / <alpha-value>)",
+        primary: "rgb(var(--c-primary) / <alpha-value>)",
+        primaryhover: "rgb(var(--c-primaryhover) / <alpha-value>)",
+        primarydark: "rgb(var(--c-primarydark) / <alpha-value>)",
+        danger: "rgb(var(--c-danger) / <alpha-value>)",
+        text: "rgb(var(--c-text) / <alpha-value>)",
+        muted: "rgb(var(--c-muted) / <alpha-value>)",
+        gold: "rgb(var(--c-gold) / <alpha-value>)",
+        info: "rgb(var(--c-info) / <alpha-value>)",
       },
       fontFamily: {
         display: ["var(--font-inter)", "system-ui", "sans-serif"],

@@ -6,6 +6,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Poster } from "./Poster";
 import { SaveButtons } from "./SavedLists";
+import { useProgress } from "./Progress";
+import { resolveStream, isResolvableSource, isVibeShortMapped } from "@/lib/stream";
+import type Hls from "hls.js";
 import { formatPlatform } from "@/lib/platforms";
 import { canonicalizeTagList } from "@/lib/tag-mapping";
 import type { DramaRow } from "@/lib/types";
@@ -30,7 +33,10 @@ export interface CardDrama {
 
 export interface NetflixHomeData {
   heroes: DramaRow[];
+  previewUrls: Record<string, { url: string; format: "hls" | "mp4" } | null>;
   continueWatching: ContinueItem[];
+  myList: DramaRow[];
+  becauseYouWatched: { sourceTitle: string; sourceId: string; dramas: DramaRow[] } | null;
   dailyPicks: DramaRow[];
   dailyLabel: string;
   trending: DramaRow[];
@@ -115,6 +121,8 @@ function NfCard({
 }) {
   const router = useRouter();
   const ep = resumeEp ?? 1;
+  const ctxProgress = useProgress(drama.id);
+  const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
   return (
     <div
       className="group relative w-36 shrink-0 sm:w-44"
@@ -136,11 +144,11 @@ function NfCard({
             ▶ Free
           </span>
         ) : null}
-        {progress != null && (
+        {shownProgress != null && (
           <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
             <span
               className="block h-full bg-[var(--nf-accent)]"
-              style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
+              style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }}
             />
           </span>
         )}
@@ -462,10 +470,155 @@ function DetailModal({
   );
 }
 
+/**
+ * Netflix-style billboard preview: after a short dwell, episode 1 plays
+ * muted over the hero poster. Pauses rotation while playing, stops on
+ * modal open / tab hide / after 40s. Skipped for reduced-motion and
+ * Save-Data users.
+ */
+function HeroPreview({
+  hero,
+  previewUrl,
+  paused,
+  onActiveChange,
+}: {
+  hero: DramaRow;
+  previewUrl: { url: string; format: "hls" | "mp4" } | null;
+  paused: boolean;
+  onActiveChange: (active: boolean) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const activeRef = useRef(false);
+
+  const setActive = useCallback(
+    (v: boolean) => {
+      if (activeRef.current !== v) {
+        activeRef.current = v;
+        onActiveChange(v);
+      }
+    },
+    [onActiveChange]
+  );
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const conn = (navigator as { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData) return;
+
+    let hls: Hls | null = null;
+    let cancelled = false;
+    let stopTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const startPlayback = () => {
+      if (cancelled) return;
+      video
+        .play()
+        .then(() => {
+          if (cancelled) return;
+          setVisible(true);
+          setActive(true);
+          stopTimer = setTimeout(() => {
+            video.pause();
+            setVisible(false);
+            setActive(false);
+          }, 40000);
+        })
+        .catch(() => {});
+    };
+
+    const attach = (url: string, format: "hls" | "mp4") => {
+      if (cancelled) return;
+      if (format === "hls" && !video.canPlayType("application/vnd.apple.mpegurl")) {
+        import("hls.js")
+          .then(({ default: HlsCtor }) => {
+            if (cancelled) return;
+            if (HlsCtor.isSupported()) {
+              hls = new HlsCtor({ maxBufferLength: 15, capLevelToPlayerSize: true });
+              hls.loadSource(url);
+              hls.attachMedia(video);
+              hls.on(HlsCtor.Events.MANIFEST_PARSED, startPlayback);
+            } else {
+              video.src = url;
+              startPlayback();
+            }
+          })
+          .catch(() => {});
+      } else {
+        video.src = url;
+        startPlayback();
+      }
+    };
+
+    const dwell = setTimeout(() => {
+      if (cancelled) return;
+      if (previewUrl) {
+        attach(previewUrl.url, previewUrl.format);
+      } else if (isResolvableSource(hero.source) || isVibeShortMapped(hero.alt_source)) {
+        resolveStream(hero.id, 1)
+          .then((s) => attach(s.url, s.format))
+          .catch(() => {});
+      }
+    }, 2500);
+
+    const onVis = () => {
+      if (document.hidden) video.pause();
+      else if (activeRef.current) video.play().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(dwell);
+      if (stopTimer) clearTimeout(stopTimer);
+      document.removeEventListener("visibilitychange", onVis);
+      hls?.destroy();
+      setActive(false);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hero.id]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (paused) video.pause();
+    else if (activeRef.current) video.play().catch(() => {});
+  }, [paused]);
+
+  return (
+    <>
+      <video
+        ref={videoRef}
+        className={`absolute inset-0 h-full w-full object-cover object-[center_25%] brightness-[0.72] transition-opacity duration-700 ${
+          visible ? "opacity-100" : "opacity-0"
+        }`}
+        muted={muted}
+        playsInline
+        preload="none"
+        aria-hidden="true"
+      />
+      {visible && (
+        <button
+          type="button"
+          onClick={() => setMuted((m) => !m)}
+          className="absolute bottom-[30%] right-[4%] z-20 flex h-10 w-10 items-center justify-center rounded-full border border-white/50 bg-black/40 text-base text-white hover:border-white"
+          aria-label={muted ? "Unmute preview" : "Mute preview"}
+        >
+          {muted ? "🔇" : "🔊"}
+        </button>
+      )}
+    </>
+  );
+}
+
 export default function NetflixHome({ data }: { data: NetflixHomeData }) {
   const router = useRouter();
   const [heroIdx, setHeroIdx] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [previewActive, setPreviewActive] = useState(false);
 
   const resumeMap = useMemo(() => {
     const m = new Map<string, ContinueItem>();
@@ -474,13 +627,13 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
   }, [data.continueWatching]);
 
   useEffect(() => {
-    if (data.heroes.length < 2 || openId) return;
+    if (data.heroes.length < 2 || openId || previewActive) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = setInterval(() => {
       if (!document.hidden) setHeroIdx((i) => (i + 1) % data.heroes.length);
     }, 9000);
     return () => clearInterval(t);
-  }, [data.heroes.length, openId]);
+  }, [data.heroes.length, openId, previewActive]);
 
   const hero = data.heroes[heroIdx] ?? data.heroes[0];
   const open = useCallback((id: string) => setOpenId(id), []);
@@ -510,6 +663,13 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
               />
             ) : null
           )}
+          <HeroPreview
+            key={hero.id}
+            hero={hero}
+            previewUrl={data.previewUrls[hero.id] ?? null}
+            paused={!!openId}
+            onActiveChange={setPreviewActive}
+          />
           <div className="absolute inset-0 bg-gradient-to-r from-[var(--nf-bg)]/95 via-[var(--nf-bg)]/55 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--nf-bg)] via-transparent to-transparent" />
           <div className="absolute bottom-[20%] left-[4%] z-10 max-w-xl">
@@ -569,10 +729,26 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
           </NfRow>
         )}
 
+        {data.myList.length > 0 && (
+          <NfRow title="My List" href="/favourites">
+            {data.myList.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
         {data.dailyPicks.length > 0 && (
           <NfRow title="Today's Picks" subtitle={data.dailyLabel}>
             {data.dailyPicks.map((d) => (
               <NfCard key={d.id} drama={d} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
+        {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
+          <NfRow title={`Because you watched “${data.becauseYouWatched.sourceTitle}”`}>
+            {data.becauseYouWatched.dramas.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
             ))}
           </NfRow>
         )}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
 import { dailyShuffle, istDayNumber, istTodayLabel } from "@/lib/daily";
 import { MOODS } from "@/lib/moods";
 import DramaCard from "@/components/DramaCard";
@@ -69,6 +69,8 @@ export default async function Home({
   let featured: Awaited<ReturnType<typeof getFeaturedDrama>> = null;
   let hiddenGems: Awaited<ReturnType<typeof getHiddenGems>> = [];
   let dailyPicks: Awaited<ReturnType<typeof getDailyPicks>> = [];
+  let myList: Awaited<ReturnType<typeof getMyList>> = [];
+  let becauseYouWatched: Awaited<ReturnType<typeof getBecauseYouWatched>> = null;
   let netflixData: NetflixHomeData | null = null;
   let dbError = false;
 
@@ -84,18 +86,22 @@ export default async function Home({
     ]);
     if (!q && !platform && page === 1) {
       // Independent sections — one failing query must not kill the others.
-      const [cw, tr, ft, hg, dp] = await Promise.allSettled([
+      const [cw, tr, ft, hg, dp, ml, byw] = await Promise.allSettled([
         getContinueWatching(10, hideDm),
         getTrending(12, hideDm),
         getFeaturedDrama(rotationSlot()),
         getHiddenGems(12, hideDm),
         getDailyPicks(14, hideDm),
+        getMyList(20),
+        getBecauseYouWatched(hideDm),
       ]);
       continueWatching = cw.status === "fulfilled" ? cw.value : [];
       trending = tr.status === "fulfilled" ? tr.value : [];
       featured = ft.status === "fulfilled" ? ft.value : null;
       hiddenGems = hg.status === "fulfilled" ? hg.value : [];
       dailyPicks = dp.status === "fulfilled" ? dp.value : [];
+      myList = ml.status === "fulfilled" ? ml.value : [];
+      becauseYouWatched = byw.status === "fulfilled" ? byw.value : null;
 
       // Netflix-theme home data (only fetched in that theme): rotating
       // heroes + top genre rows.
@@ -118,9 +124,13 @@ export default async function Home({
           h2.status === "fulfilled" ? h2.value : null,
           h3.status === "fulfilled" ? h3.value : null,
         ].filter((d): d is NonNullable<typeof d> => !!d);
+        const previewUrls = await getHeroPreviewUrls(heroes.map((h) => h.id)).catch(() => ({}));
         netflixData = {
           heroes,
+          previewUrls,
           continueWatching,
+          myList,
+          becauseYouWatched,
           dailyPicks,
           dailyLabel: istTodayLabel(),
           trending,
@@ -165,6 +175,24 @@ export default async function Home({
 
           {/* Continue Watching */}
           {continueWatching.length > 0 && <ContinueWatching items={continueWatching} />}
+
+          {/* My List */}
+          {myList.length > 0 && (
+            <Rail title="My List" href="/favourites">
+              {myList.map((d) => (
+                <DramaCard key={d.id} drama={d} fixedWidth />
+              ))}
+            </Rail>
+          )}
+
+          {/* Because you watched */}
+          {becauseYouWatched && becauseYouWatched.dramas.length > 0 && (
+            <Rail title={`Because you watched “${becauseYouWatched.sourceTitle}”`}>
+              {becauseYouWatched.dramas.map((d) => (
+                <DramaCard key={d.id} drama={d} fixedWidth />
+              ))}
+            </Rail>
+          )}
 
           {/* Today's Picks — refreshes every day */}
           {dailyPicks.length > 0 && (

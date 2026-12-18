@@ -1,15 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Chrome from "@/components/Chrome";
+import SwRegister from "@/components/SwRegister";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/auth";
-import { getSavedIds } from "@/lib/db";
+import { getSavedIds, getProgressMap } from "@/lib/db";
 
 // Colocate functions with the Neon database (us-east-2).
 export const preferredRegion = "iad1";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
+};
 
 export const metadata: Metadata = {
   title: {
@@ -18,7 +23,7 @@ export const metadata: Metadata = {
   },
   description: "Discover, track, and watch short dramas & mini series — personalized recommendations, curated collections, and your watchlist.",
   robots: { index: false, follow: false },
-  icons: { icon: "/logo-max.svg" },
+  icons: { icon: "/logo-max.svg", apple: "/apple-touch-icon.png" },
   openGraph: {
     type: "website",
     siteName: "Short Drama",
@@ -41,9 +46,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Server-embed saved-list ids so hearts/bookmarks are correct on first
   // paint (no client fetch waterfall on every page).
   let initialSaved: { favourite: string[]; watchlater: string[] } | null = null;
+  let initialProgress: Record<string, number> = {};
   if (loggedIn) {
     try {
-      initialSaved = await getSavedIds();
+      [initialSaved, initialProgress] = await Promise.all([getSavedIds(), getProgressMap()]);
     } catch {}
   }
 
@@ -61,7 +67,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <Chrome loggedIn={loggedIn} initialSaved={initialSaved}>{children}</Chrome>
+        <SwRegister />
+        <Chrome loggedIn={loggedIn} initialSaved={initialSaved} initialProgress={initialProgress}>{children}</Chrome>
       </body>
     </html>
   );

@@ -7,6 +7,8 @@ import StackedWordmark from "@/components/BrandMark";
 import IntroSplash from "@/components/IntroSplash";
 import WatchNav from "@/components/WatchNav";
 import { SavedListsProvider } from "@/components/SavedLists";
+import { ProgressProvider } from "@/components/Progress";
+import { MiniPlayerProvider } from "@/components/MiniPlayer";
 
 /**
  * App chrome: header + centered content column + footer on every page
@@ -16,10 +18,12 @@ import { SavedListsProvider } from "@/components/SavedLists";
 export default function Chrome({
   loggedIn,
   initialSaved,
+  initialProgress,
   children,
 }: {
   loggedIn: boolean;
   initialSaved?: { favourite: string[]; watchlater: string[] } | null;
+  initialProgress?: Record<string, number>;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -28,17 +32,22 @@ export default function Chrome({
   if (immersive) {
     return (
       <SavedListsProvider initial={initialSaved}>
-        {/* Hover-reveal nav drawer: the header is hidden while watching, so
-            the same links live in a sidebar that slides in from the left
-            edge on hover and away when the cursor leaves. */}
-        <WatchNav loggedIn={loggedIn} />
-        {children}
+        <ProgressProvider initial={initialProgress ?? {}}>
+          <MiniPlayerProvider>
+            {/* Hover-reveal nav drawer: the header is hidden while watching, so
+                the same links live in a sidebar that slides in from the left
+                edge on hover and away when the cursor leaves. */}
+            <WatchNav loggedIn={loggedIn} />
+            {children}
+          </MiniPlayerProvider>
+        </ProgressProvider>
       </SavedListsProvider>
     );
   }
 
   return (
-    <>
+    <ProgressProvider initial={initialProgress ?? {}}>
+      <MiniPlayerProvider>
       {loggedIn && <IntroSplash />}
       <SiteNav loggedIn={loggedIn} />
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
@@ -86,6 +95,7 @@ export default function Chrome({
           </p>
         </div>
       </footer>
-    </>
+      </MiniPlayerProvider>
+    </ProgressProvider>
   );
 }

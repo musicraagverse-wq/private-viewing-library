@@ -1,8 +1,11 @@
+"use client";
+
 import Link from "next/link";
 import { Poster } from "./Poster";
 export { Poster };
 import { SaveButtons } from "./SavedLists";
 import PlatformMark from "./PlatformMark";
+import { useProgress, ProgressBar } from "./Progress";
 
 export type DramaRow = {
   id: string;
@@ -25,6 +28,7 @@ export function dailymotionId(alt: string | null): string | null {
 
 export default function DramaCard({ drama, fixedWidth }: { drama: DramaRow; fixedWidth?: boolean }) {
   const hasDm = !!dailymotionId(drama.alt_source);
+  const progress = useProgress(drama.id);
   return (
     <Link
       href={`/drama/${encodeURIComponent(drama.id)}`}
@@ -51,6 +55,7 @@ export default function DramaCard({ drama, fixedWidth }: { drama: DramaRow; fixe
             ★ {drama.imdb_rating.toFixed(1)}
           </div>
         )}
+        {progress != null && <ProgressBar fraction={progress} />}
       </div>
       <div className="p-3">
         <h3 className="line-clamp-2 text-sm font-semibold leading-snug text-text group-hover:text-primary">

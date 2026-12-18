@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Player from "@/components/Player";
+import { useMiniPlayer } from "@/components/MiniPlayer";
 import StreamErrorCard from "@/components/StreamErrorCard";
 import { isResolvableSource } from "@/lib/stream";
 import { prefetchStream, useResolvedStream } from "@/lib/use-resolved-stream";
@@ -117,6 +118,56 @@ export default function WatchClient({
     router.push(`/watch/${encodeURIComponent(dramaId)}/${ep}`);
   }, [router, dramaId]);
 
+  // Mini-player handoff: the Player reports snapshots (play/pause/10s tick/
+  // unmount); leaving this page mid-play opens the floating mini-player.
+  const mini = useMiniPlayer();
+  const snapshotRef = useRef<{ position: number; playing: boolean; ended: boolean }>({
+    position: resumeAt,
+    playing: false,
+    ended: false,
+  });
+  const onSnapshot = useCallback((s: { position: number; playing: boolean; ended: boolean }) => {
+    snapshotRef.current = s;
+  }, []);
+  const currentUrl = resolvable && stream ? stream.url : videoUrl;
+  const currentFormat = resolvable && stream ? stream.format : undefined;
+  const openMini = useCallback(() => {
+    if (!currentUrl) return;
+    const s = snapshotRef.current;
+    mini.open({
+      dramaId,
+      episode,
+      totalEps,
+      title: dramaTitle,
+      posterUrl,
+      videoUrl: currentUrl,
+      format: currentFormat,
+      position: s.position,
+      autoplay: s.playing,
+    });
+  }, [mini, currentUrl, currentFormat, dramaId, episode, totalEps, dramaTitle, posterUrl]);
+  const openMiniRef = useRef(openMini);
+  openMiniRef.current = openMini;
+
+  // Full player takes over from the mini-player on arrival.
+  useEffect(() => {
+    if (mini.current?.dramaId === dramaId) mini.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Leaving the watch page while playing → keep watching in the corner.
+  useEffect(() => {
+    return () => {
+      const s = snapshotRef.current;
+      if (s.playing && !s.ended) openMiniRef.current();
+    };
+  }, []);
+
+  const onPopOut = useCallback(() => {
+    openMini();
+    router.push("/");
+  }, [openMini, router]);
+
   function toggleAutoplay() {
     setAutoplay((prev) => {
       const next = !prev;
@@ -129,7 +180,7 @@ export default function WatchClient({
 
   // Legacy path: stored URLs / Dailymotion — unchanged for all 88k legacy rows.
   const legacyArea = videoUrl ? (
-    <Player dramaId={dramaId} episode={episode} totalEps={totalEps} videoUrl={videoUrl} posterUrl={posterUrl} resumeAt={resumeAt} onEnded={onEnded} onNavigate={onNavigate} onTheaterChange={setTheater} fullWidthBar />
+    <Player dramaId={dramaId} episode={episode} totalEps={totalEps} videoUrl={videoUrl} posterUrl={posterUrl} resumeAt={resumeAt} onEnded={onEnded} onNavigate={onNavigate} onTheaterChange={setTheater} onSnapshot={onSnapshot} onPopOut={onPopOut} fullWidthBar />
   ) : dmHidden ? (
     <div className="rounded-xl bg-card p-10 text-center">
       <p className="text-lg font-extrabold text-text">Only on Dailymotion</p>
@@ -175,6 +226,8 @@ export default function WatchClient({
         onEnded={onEnded}
         onNavigate={onNavigate}
         onTheaterChange={setTheater}
+        onSnapshot={onSnapshot}
+        onPopOut={onPopOut}
         fullWidthBar
       />
     ) : status === "error" && error ? (
