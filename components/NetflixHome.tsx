@@ -640,6 +640,17 @@ export default function NetflixHome({
   data: NetflixHomeData;
   theme?: SiteTheme;
 }) {
+  if (theme === "disney") return <DisneyHomeView data={data} />;
+  return <StreamHomeView data={data} theme={theme} />;
+}
+
+function StreamHomeView({
+  data,
+  theme = "netflix",
+}: {
+  data: NetflixHomeData;
+  theme?: SiteTheme;
+}) {
   const router = useRouter();
   const [heroIdx, setHeroIdx] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -937,5 +948,321 @@ export default function NetflixHome({
       )}
     </div>
     </NfThemeCtx.Provider>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Disney+ homepage replica                                            */
+/* Layout follows Disney+ web: full-bleed hero carousel with indicator */
+/* dashes, brand-tile row, landscape 16:9 row cards with titles below. */
+/* Branding stays ShortDrama's own (no Disney marks/assets).            */
+/* ------------------------------------------------------------------ */
+
+const DISNEY_TILES: { label: string; href: string; art: string }[] = [
+  { label: "ROMANCE", href: "/genre/Romance", art: "linear-gradient(135deg,#123a7a,#0c1226)" },
+  { label: "CEO", href: "/genre/CEO%20Romance", art: "linear-gradient(135deg,#3a2a7a,#14102e)" },
+  { label: "REVENGE", href: "/genre/Revenge", art: "linear-gradient(135deg,#7a2a3a,#2e1016)" },
+  { label: "FANTASY", href: "/genre/Fantasy", art: "linear-gradient(135deg,#2a7a5e,#0e2e22)" },
+  { label: "ORIGINALS", href: "/top-imdb", art: "linear-gradient(135deg,#7a5a12,#2e230c)" },
+];
+
+function DisneyCard({
+  drama,
+  resumeEp,
+  progress,
+  onOpen,
+}: {
+  drama: CardDrama;
+  resumeEp?: number;
+  progress?: number;
+  onOpen: (id: string) => void;
+}) {
+  const router = useRouter();
+  const ep = resumeEp ?? 1;
+  const ctxProgress = useProgress(drama.id);
+  const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
+  return (
+    <div
+      className="group w-64 shrink-0 sm:w-72"
+      onMouseEnter={() => prefetchDetail(drama.id)}
+      onFocus={() => prefetchDetail(drama.id)}
+    >
+      <div
+        className="relative aspect-video cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:scale-[1.04] group-hover:shadow-[0_0_0_2px_rgba(255,255,255,0.85),0_18px_40px_rgba(0,0,0,0.8)]"
+        onClick={() => onOpen(drama.id)}
+      >
+        <Poster
+          title={drama.title}
+          posterUrl={drama.poster_url}
+          className="h-full w-full"
+          sizes="(max-width: 640px) 256px, 288px"
+        />
+        {shownProgress != null && (
+          <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
+            <span
+              className="block h-full bg-[#2f80ed]"
+              style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }}
+            />
+          </span>
+        )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
+          <button
+            type="button"
+            aria-label={`Play ${drama.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(watchHref(drama.id, ep));
+            }}
+            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-lg text-black transition hover:bg-white/80"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+      <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
+      <p className="mt-0.5 text-xs text-white/55">
+        {drama.episode_count ? `${drama.episode_count} Episodes` : ""}
+        {drama.episode_count && genreLine(drama) ? " · " : ""}
+        {genreLine(drama)}
+      </p>
+    </div>
+  );
+}
+
+function DisneyRow({
+  title,
+  href,
+  children,
+}: {
+  title: string;
+  href?: string;
+  children: React.ReactNode;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scroll = (dir: 1 | -1) => {
+    const el = trackRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  return (
+    <section className="relative mt-10 [content-visibility:auto] [contain-intrinsic-size:auto_300px]">
+      <h2 className="px-[4%] text-xl font-bold text-white">
+        {href ? (
+          <Link href={href} className="hover:text-white/80">
+            {title}
+          </Link>
+        ) : (
+          title
+        )}
+      </h2>
+      <div className="group/row relative">
+        <button
+          type="button"
+          aria-label="Scroll left"
+          onClick={() => scroll(-1)}
+          className="absolute bottom-6 left-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/40 text-2xl text-white opacity-0 transition hover:bg-black/60 group-hover/row:opacity-100 sm:block"
+        >
+          ‹
+        </button>
+        <div ref={trackRef} className="no-scrollbar flex gap-3 overflow-x-auto px-[4%] py-4">
+          {children}
+        </div>
+        <button
+          type="button"
+          aria-label="Scroll right"
+          onClick={() => scroll(1)}
+          className="absolute bottom-6 right-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/40 text-2xl text-white opacity-0 transition hover:bg-black/60 group-hover/row:opacity-100 sm:block"
+        >
+          ›
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function DisneyHomeView({ data }: { data: NetflixHomeData }) {
+  const router = useRouter();
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [previewActive, setPreviewActive] = useState(false);
+
+  const resumeMap = useMemo(() => {
+    const m = new Map<string, ContinueItem>();
+    for (const c of data.continueWatching) m.set(c.id, c);
+    return m;
+  }, [data.continueWatching]);
+
+  useEffect(() => {
+    if (data.heroes.length < 2 || openId || previewActive) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => {
+      if (!document.hidden) setHeroIdx((i) => (i + 1) % data.heroes.length);
+    }, 8000);
+    return () => clearInterval(t);
+  }, [data.heroes.length, openId, previewActive]);
+
+  const hero = data.heroes[heroIdx] ?? data.heroes[0];
+  const open = useCallback((id: string) => setOpenId(id), []);
+  const progressOf = (c: ContinueItem) =>
+    c.duration_seconds && c.duration_seconds > 0
+      ? (c.position_seconds / c.duration_seconds) * 100
+      : c.episode_count
+        ? (c.episode / c.episode_count) * 100
+        : undefined;
+
+  return (
+    <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
+      {hero && (
+        <header className="relative h-[72svh] min-h-[500px] overflow-hidden sm:h-[88vh]">
+          {data.heroes.map((h, i) =>
+            h.poster_url ? (
+              <Image
+                key={h.id}
+                src={h.poster_url}
+                alt=""
+                fill
+                priority={i === 0}
+                sizes="100vw"
+                className={`object-cover object-[center_20%] brightness-[0.8] transition-opacity duration-700 ${
+                  i === heroIdx ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            ) : null
+          )}
+          <HeroPreview
+            key={hero.id}
+            hero={hero}
+            previewUrl={data.previewUrls[hero.id] ?? null}
+            paused={!!openId}
+            onActiveChange={setPreviewActive}
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#040714]/90 via-[#040714]/40 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#040714] via-transparent to-transparent" />
+          <div className="absolute bottom-[16%] left-[4%] z-10 max-w-2xl">
+            <p className="mb-2 text-[12px] font-extrabold tracking-[3px] text-[#6db3ff]">
+              SHORTDRAMAS ORIGINAL
+            </p>
+            <h1 className="text-4xl font-black uppercase leading-[1.02] tracking-tight drop-shadow-[0_2px_16px_rgba(0,0,0,0.7)] sm:text-6xl">
+              {hero.title}
+            </h1>
+            <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-white/90">
+              <span className="rounded border border-white/40 px-1.5 py-0.5 text-[11px] font-bold">HD</span>
+              <span>{hero.episode_count} Episodes</span>
+              {hero.platform && <span>{formatPlatform(hero.platform)}</span>}
+              <span>{genreLine(hero)}</span>
+            </p>
+            {hero.synopsis && (
+              <p className="mt-2 line-clamp-2 max-w-xl text-[15px] leading-relaxed text-white/85">
+                {hero.synopsis}
+              </p>
+            )}
+            <div className="mt-5 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push(watchHref(hero.id, resumeMap.get(hero.id)?.episode ?? 1))}
+                className="inline-flex items-center gap-2 rounded-full bg-white px-8 py-2.5 text-[16px] font-bold text-black transition hover:bg-white/80"
+              >
+                ▶ Play
+              </button>
+              <button
+                type="button"
+                onClick={() => open(hero.id)}
+                aria-label={`Details for ${hero.title}`}
+                className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/70 text-xl text-white transition hover:border-white hover:bg-white/10"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => open(hero.id)}
+                className="text-[15px] font-semibold text-white/90 transition hover:text-white"
+              >
+                Details
+              </button>
+            </div>
+          </div>
+          {data.heroes.length > 1 && (
+            <div className="absolute bottom-8 right-[4%] z-10 flex gap-1.5">
+              {data.heroes.map((h, i) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  aria-label={`Show featured ${i + 1}`}
+                  onClick={() => setHeroIdx(i)}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    i === heroIdx ? "w-8 bg-white" : "w-4 bg-white/40 hover:bg-white/70"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </header>
+      )}
+
+      <main className="relative z-10 -mt-16">
+        {/* Brand tiles (genre collections in Disney+ brand-tile style). */}
+        <div className="grid grid-cols-2 gap-3 px-[4%] sm:grid-cols-3 lg:grid-cols-5">
+          {DISNEY_TILES.map((t) => (
+            <Link
+              key={t.label}
+              href={t.href}
+              className="group flex aspect-[16/9] items-center justify-center rounded-xl border border-white/15 text-base font-black tracking-[0.18em] text-white transition duration-300 hover:scale-[1.04] hover:border-white/60 hover:shadow-[0_0_24px_rgba(47,128,237,0.45)]"
+              style={{ background: t.art }}
+            >
+              {t.label}
+            </Link>
+          ))}
+        </div>
+
+        {data.continueWatching.length > 0 && (
+          <DisneyRow title="Continue Watching">
+            {data.continueWatching.map((c) => (
+              <DisneyCard key={c.id} drama={c} resumeEp={c.episode} progress={progressOf(c)} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
+        {data.trending.length > 0 && (
+          <DisneyRow title="Recommended For You" href="/explore">
+            {data.trending.map((d) => (
+              <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
+        {data.freshArrivals.length > 0 && (
+          <DisneyRow title="New to ShortDrama" href="/new">
+            {data.freshArrivals.map((d) => (
+              <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
+        {data.dailyPicks.length > 0 && (
+          <DisneyRow title="Today's Picks">
+            {data.dailyPicks.map((d) => (
+              <DisneyCard key={d.id} drama={d} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
+        {data.genreRows.map((row) => (
+          <DisneyRow key={row.genre} title={row.genre} href={`/genre/${encodeURIComponent(row.genre)}`}>
+            {row.dramas.map((d) => (
+              <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </DisneyRow>
+        ))}
+      </main>
+
+      {openId && (
+        <DetailModal
+          dramaId={openId}
+          resumeEp={resumeMap.get(openId)?.episode}
+          moreLikeThis={data.trending.filter((d) => d.id !== openId)}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+        />
+      )}
+    </div>
   );
 }

@@ -16,6 +16,24 @@ export const MAIN_LINKS = [
   { href: "/new", label: "New" },
 ];
 
+const dIcon = (path: React.ReactNode) =>
+  function DIcon({ className }: { className?: string }) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        {path}
+      </svg>
+    );
+  };
+
+/** Disney+ style icon nav (used only in the disney theme). */
+const DISNEY_NAV = [
+  { href: "/", label: "Home", Icon: dIcon(<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z" />) },
+  { href: "/favourites", label: "Watchlist", Icon: dIcon(<path d="M12 5v14M5 12h14" />) },
+  { href: "/top-imdb", label: "Originals", Icon: dIcon(<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9 6.6 19.8l1.1-6.1L3.2 9.4l6.1-.8z" />) },
+  { href: "/browse", label: "Movies", Icon: dIcon(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 5v14M17 5v14M3 10h4M3 14h4M17 10h4M17 14h4" /></>) },
+  { href: "/explore", label: "Series", Icon: dIcon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="m8 3 4 4 4-4" /></>) },
+];
+
 export const EXPLORE_LINKS = [
   { href: "/browse", label: "All Dramas", desc: "Filter the full catalog" },
   { href: "/subtitles", label: "With Subtitles", desc: "Titles with subtitle tracks" },
@@ -323,6 +341,13 @@ function SearchBox({ onSubmit }: { onSubmit?: () => void }) {
 export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [theme, setThemeState] = useState<string>("netflix");
+  useEffect(() => {
+    const sync = () => setThemeState(document.documentElement.dataset.theme ?? "netflix");
+    sync();
+    window.addEventListener("sd-theme", sync);
+    return () => window.removeEventListener("sd-theme", sync);
+  }, []);
   // Netflix home: header floats transparent over the billboard at the top,
   // turning solid once the user scrolls (Netflix-style chrome).
   const [overBillboard, setOverBillboard] = useState(false);
@@ -372,6 +397,25 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
         </Link>
 
         {/* Desktop main nav */}
+        {theme === "disney" ? (
+          <nav aria-label="Primary" className="hidden items-center gap-7 text-[13px] font-bold uppercase tracking-wide lg:flex">
+            {DISNEY_NAV.map((l) => {
+              const active = isActive(pathname, l.href);
+              const Icon = l.Icon;
+              return (
+                <Link
+                  key={l.href + l.label}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex items-center gap-2 py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
+                >
+                  <Icon className="h-[18px] w-[18px]" />
+                  {l.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : (
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm font-semibold lg:flex">
           {MAIN_LINKS.slice(0, 1).map((l) => {
             const active = isActive(pathname, l.href);
@@ -403,6 +447,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
             );
           })}
         </nav>
+        )}
 
         {/* Utility area */}
         <div className="ml-auto hidden items-center gap-1 md:flex">
