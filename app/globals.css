@@ -86,25 +86,13 @@ body {
 }
 
 /* ---------- Classic / Netflix theme toggle ---------- */
-/* ThemeGate branches: exactly one shows, keyed on html[data-theme]
-   (set pre-paint by the layout's inline script). */
-.theme-netflix-only {
-  display: none;
-}
-html[data-theme="netflix"] .theme-netflix-only {
-  display: block;
-}
-html[data-theme="netflix"] .theme-classic-only {
-  display: none;
-}
+/* The server renders only the active theme branch (theme cookie), so no
+   CSS branch-hiding is needed anymore. */
 
-/* Netflix theme: neutral #141414 canvas, solid nav, bolder card hover. */
+/* Netflix theme: neutral #141414 canvas, bolder card hover. The header's
+   transparent-over-billboard state is handled in SiteNav. */
 html[data-theme="netflix"] body {
   background-color: #141414;
-}
-html[data-theme="netflix"] header {
-  background-color: rgba(20, 20, 20, 0.94);
-  border-bottom-color: transparent;
 }
 html[data-theme="netflix"] .card-hover:hover {
   transform: scale(1.08);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Poster } from "./Poster";
 import { SaveButtons } from "./SavedLists";
@@ -70,6 +71,35 @@ function watchHref(id: string, ep: number) {
   return `/watch/${encodeURIComponent(id)}/${ep}`;
 }
 
+/** Session cache for modal details — reopening a drama is instant. */
+const detailCache = new Map<string, DramaDetail>();
+const detailInflight = new Map<string, Promise<DramaDetail>>();
+
+function fetchDetail(id: string): Promise<DramaDetail> {
+  const hit = detailCache.get(id);
+  if (hit) return Promise.resolve(hit);
+  const pending = detailInflight.get(id);
+  if (pending) return pending;
+  const p = fetch(`/api/drama?id=${encodeURIComponent(id)}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))))
+    .then((d: DramaDetail) => {
+      detailCache.set(id, d);
+      detailInflight.delete(id);
+      return d;
+    })
+    .catch((e) => {
+      detailInflight.delete(id);
+      throw e;
+    });
+  detailInflight.set(id, p);
+  return p;
+}
+
+/** Warm the cache on hover/focus intent so the modal opens with data. */
+function prefetchDetail(id: string) {
+  if (!detailCache.has(id)) fetchDetail(id).catch(() => {});
+}
+
 function NfCard({
   drama,
   resumeEp,
@@ -84,55 +114,72 @@ function NfCard({
   const router = useRouter();
   const ep = resumeEp ?? 1;
   return (
-    <div className="group relative w-36 shrink-0 sm:w-44">
+    <div
+      className="group relative w-36 shrink-0 sm:w-44"
+      onMouseEnter={() => prefetchDetail(drama.id)}
+      onFocus={() => prefetchDetail(drama.id)}
+    >
       <div
-        className="relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md transition duration-300 group-hover:scale-[1.22] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)] group-hover:z-20"
+        className="relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md transition duration-300 group-hover:z-20 group-hover:scale-[1.12] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)] group-focus-within:z-20 group-focus-within:scale-[1.12]"
         onClick={() => onOpen(drama.id)}
       >
-        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" />
+        <Poster
+          title={drama.title}
+          posterUrl={drama.poster_url}
+          className="h-full w-full"
+          sizes="(max-width: 640px) 144px, 176px"
+        />
         {drama.has_videos ? (
           <span className="absolute left-1.5 top-1.5 rounded bg-[#e50914] px-1.5 py-0.5 text-[10px] font-bold text-white">
             ▶ Free
           </span>
         ) : null}
         {progress != null && (
-          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+          <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
             <span
               className="block h-full bg-[#e50914]"
               style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
             />
           </span>
         )}
-      </div>
-      <div className="pointer-events-none absolute inset-x-0 top-full z-30 mt-1 rounded-md bg-[#181818] p-2.5 opacity-0 shadow-[0_16px_44px_rgba(0,0,0,0.85)] transition duration-200 group-hover:pointer-events-auto group-hover:opacity-100">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            aria-label={`Play ${drama.title}`}
-            onClick={() => router.push(watchHref(drama.id, ep))}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[11px] text-black hover:bg-white/75"
-          >
-            ▶
-          </button>
-          <button
-            type="button"
-            aria-label={`Details for ${drama.title}`}
-            onClick={() => onOpen(drama.id)}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/40 text-[11px] text-white hover:border-white"
-          >
-            ⌄
-          </button>
-          <span className="ml-auto text-[11px] font-semibold text-white/80">
-            {drama.episode_count} eps
-          </span>
+        {/* Hover actions live inside the poster (bottom gradient) so the
+            row's horizontal scroll container can never clip them. */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-2.5 pt-8 opacity-0 transition duration-200 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={`Play ${drama.title}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                router.push(watchHref(drama.id, ep));
+              }}
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[11px] text-black hover:bg-white/75"
+            >
+              ▶
+            </button>
+            <button
+              type="button"
+              aria-label={`Details for ${drama.title}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(drama.id);
+              }}
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/40 text-[11px] text-white hover:border-white"
+            >
+              ⌄
+            </button>
+            <span className="ml-auto text-[11px] font-semibold text-white/80">
+              {drama.episode_count} eps
+            </span>
+          </div>
+          <p className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-snug text-white">
+            {drama.title}
+          </p>
+          <p className="mt-0.5 truncate text-[11px] text-white/60">{genreLine(drama)}</p>
+          {resumeEp != null && (
+            <p className="mt-0.5 text-[11px] font-semibold text-[#46d369]">Resume Ep {resumeEp}</p>
+          )}
         </div>
-        <p className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-snug text-white">
-          {drama.title}
-        </p>
-        <p className="mt-0.5 truncate text-[11px] text-white/60">{genreLine(drama)}</p>
-        {resumeEp != null && (
-          <p className="mt-0.5 text-[11px] font-semibold text-[#46d369]">Resume Ep {resumeEp}</p>
-        )}
       </div>
     </div>
   );
@@ -148,10 +195,14 @@ function NfRow({
   children: React.ReactNode;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
-  const scroll = (dir: 1 | -1) =>
-    trackRef.current?.scrollBy({ left: dir * 720, behavior: "smooth" });
+  const scroll = (dir: 1 | -1) => {
+    const el = trackRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
   return (
-    <section className="relative mt-8">
+    <section
+      className="relative mt-8 [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
+    >
       <h2 className="group/title mb-1 px-[4%] text-lg font-bold text-white sm:text-xl">
         {href ? (
           <Link href={href} className="hover:text-white/80">
@@ -169,13 +220,13 @@ function NfRow({
           type="button"
           aria-label="Scroll left"
           onClick={() => scroll(-1)}
-          className="absolute bottom-0 left-0 top-0 z-40 w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100"
+          className="absolute bottom-0 left-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100 sm:block"
         >
           ‹
         </button>
         <div
           ref={trackRef}
-          className="no-scrollbar flex gap-2 overflow-x-auto px-[4%] py-6"
+          className="no-scrollbar flex gap-2 overflow-x-auto px-[4%] py-4"
         >
           {children}
         </div>
@@ -183,7 +234,7 @@ function NfRow({
           type="button"
           aria-label="Scroll right"
           onClick={() => scroll(1)}
-          className="absolute bottom-0 right-0 top-0 z-40 w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100"
+          className="absolute bottom-0 right-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100 sm:block"
         >
           ›
         </button>
@@ -211,12 +262,12 @@ function DetailModal({
 
   useEffect(() => {
     let live = true;
-    setDetail(null);
+    const cached = detailCache.get(dramaId);
+    setDetail(cached ?? null);
     setFailed(false);
-    fetch(`/api/drama?id=${encodeURIComponent(dramaId)}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))))
+    fetchDetail(dramaId)
       .then((d) => live && setDetail(d))
-      .catch(() => live && setFailed(true));
+      .catch(() => live && !cached && setFailed(true));
     return () => {
       live = false;
     };
@@ -249,10 +300,12 @@ function DetailModal({
       <div className="mx-auto my-8 w-[min(860px,94vw)] overflow-hidden rounded-lg bg-[#181818] shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
         <div className="relative h-[340px] sm:h-[420px]">
           {detail?.poster_url ? (
-            <img
+            <Image
               src={detail.poster_url}
               alt=""
-              className="h-full w-full object-cover object-[center_25%]"
+              fill
+              sizes="(max-width: 900px) 94vw, 860px"
+              className="object-cover object-[center_25%]"
             />
           ) : (
             <div className="h-full w-full bg-[#262626]" />
@@ -410,13 +463,13 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
   }, [data.continueWatching]);
 
   useEffect(() => {
-    if (data.heroes.length < 2) return;
-    const t = setInterval(
-      () => setHeroIdx((i) => (i + 1) % data.heroes.length),
-      9000
-    );
+    if (data.heroes.length < 2 || openId) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => {
+      if (!document.hidden) setHeroIdx((i) => (i + 1) % data.heroes.length);
+    }, 9000);
     return () => clearInterval(t);
-  }, [data.heroes.length]);
+  }, [data.heroes.length, openId]);
 
   const hero = data.heroes[heroIdx] ?? data.heroes[0];
   const open = useCallback((id: string) => setOpenId(id), []);
@@ -428,16 +481,23 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
         : undefined;
 
   return (
-    <div className="relative left-1/2 -mt-6 w-screen -translate-x-1/2 bg-[#141414] pb-16 text-white">
+    <div className="relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[#141414] pb-16 text-white">
       {hero && (
-        <header className="relative h-[92vh] min-h-[540px] overflow-hidden">
-          {hero.poster_url && (
-            <img
-              key={hero.id}
-              src={hero.poster_url}
-              alt=""
-              className="absolute inset-0 h-full w-full object-cover object-[center_20%] brightness-[0.72]"
-            />
+        <header className="relative h-[68svh] min-h-[480px] overflow-hidden sm:h-[92vh] sm:min-h-[540px]">
+          {data.heroes.map((h, i) =>
+            h.poster_url ? (
+              <Image
+                key={h.id}
+                src={h.poster_url}
+                alt=""
+                fill
+                priority={i === 0}
+                sizes="100vw"
+                className={`object-cover object-[center_20%] brightness-[0.72] transition-opacity duration-700 ${
+                  i === heroIdx ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            ) : null
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/95 via-[#141414]/55 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
@@ -512,7 +572,9 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
               <div key={d.id} className="flex shrink-0 items-end">
                 <span
                   aria-hidden="true"
-                  className="z-0 -mr-4 text-[150px] font-black leading-[0.78] text-[#141414] [-webkit-text-stroke:4px_#595959] sm:text-[190px]"
+                  className={`z-0 font-black leading-[0.78] text-transparent ${
+                    i === 9 ? "-mr-7 tracking-tighter" : "-mr-4"
+                  } text-[clamp(110px,16vw,190px)] [text-shadow:0_0_2px_#595959,0_0_2px_#595959,0_0_2px_#595959,0_0_2px_#595959] [-webkit-text-stroke:3px_#595959]`}
                 >
                   {i + 1}
                 </span>

@@ -28,10 +28,12 @@ export function Poster({
   title,
   posterUrl,
   className,
+  sizes = "(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 12vw",
 }: {
   title: string;
   posterUrl: string | null;
   className?: string;
+  sizes?: string;
 }) {
   // res.chartdrama.com throws random 403s (~2 in 3 requests as of 2026-10-15),
   // which next/image surfaces as a broken tile with no fallback. Retry up to
@@ -50,7 +52,7 @@ export function Poster({
       alt={title}
       loading="lazy"
       fill
-      sizes="(max-width: 640px) 33vw, (max-width: 1024px) 25vw, 12vw"
+      sizes={sizes}
       className={`object-cover ${className ?? ""}`}
       onError={() => {
         if (attempt < 3) {

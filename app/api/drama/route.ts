@@ -39,6 +39,8 @@ export async function GET(req: NextRequest) {
     imdb_wr: anyDrama.imdb_wr ?? null,
     imdb_rating: anyDrama.imdb_rating ?? null,
   });
-  out.headers.set("Cache-Control", "no-store");
+  // Personal, password-gated site: let the browser cache detail JSON
+  // briefly so reopening a modal is instant.
+  out.headers.set("Cache-Control", "private, max-age=300, stale-while-revalidate=600");
   return out;
 }

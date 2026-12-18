@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { currentTheme, setTheme, THEME_EVENT, type SiteTheme } from "@/lib/theme";
 
 /** Classic / Netflix theme switch for the site chrome. */
 export default function ThemeToggle() {
+  const router = useRouter();
   const [theme, setLocal] = useState<SiteTheme>("classic");
 
   useEffect(() => {
@@ -14,7 +16,11 @@ export default function ThemeToggle() {
     return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
 
-  const flip = () => setTheme(theme === "netflix" ? "classic" : "netflix");
+  const flip = () => {
+    setTheme(theme === "netflix" ? "classic" : "netflix");
+    // Server renders only the active theme branch — refresh to swap it.
+    router.refresh();
+  };
 
   return (
     <button

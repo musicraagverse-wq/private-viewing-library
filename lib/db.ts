@@ -703,7 +703,9 @@ export async function getFeaturedDrama(slot = 0): Promise<DramaRow | null> {
   return cached(`featured:${slot % 10}`, async (): Promise<DramaRow | null> => {
   try {
     const rows = (await sql`
-      SELECT * FROM dramas
+      SELECT id, title, poster_url, synopsis, platform, episode_count,
+             genres, has_videos, alt_source, imdb_wr, imdb_rating, imdb_votes
+      FROM dramas
       WHERE COALESCE(is_duplicate,0) = 0
         AND has_videos = 1
         AND poster_url IS NOT NULL AND poster_url != ''

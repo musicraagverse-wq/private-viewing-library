@@ -322,6 +322,23 @@ function SearchBox({ onSubmit }: { onSubmit?: () => void }) {
 export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  // Netflix home: header floats transparent over the billboard at the top,
+  // turning solid once the user scrolls (Netflix-style chrome).
+  const [overBillboard, setOverBillboard] = useState(false);
+  useEffect(() => {
+    const update = () => {
+      const nf =
+        document.documentElement.dataset.theme === "netflix" && pathname === "/";
+      setOverBillboard(nf && window.scrollY < 40);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("sd-theme", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("sd-theme", update);
+    };
+  }, [pathname]);
 
   const utilLink = (href: string, label: string, Icon: (p: { className?: string }) => JSX.Element) => {
     const active = isActive(pathname, href);
@@ -341,7 +358,13 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-bg/95 backdrop-blur">
+    <header
+      className={`sticky top-0 z-40 transition-colors duration-300 ${
+        overBillboard
+          ? "border-b border-transparent bg-gradient-to-b from-black/70 to-transparent"
+          : "border-b border-border bg-bg/95 backdrop-blur"
+      }`}
+    >
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label="Short Drama home">
           <img src="/logo.svg" alt="" className="h-8 w-8 rounded-lg" />
