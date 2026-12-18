@@ -17,9 +17,11 @@ export function hideDailymotion(): boolean {
   }
 }
 
-/** SQL fragment excluding Dailymotion-only dramas (alt_source is the
- *  Dailymotion fallback id; those rows have no playable direct video). */
-const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE 'dailymotion:%')`;
+/** SQL fragment excluding Dailymotion-only dramas (rows whose only playback
+ *  path is the Dailymotion fallback in alt_source). Rows upgraded to direct
+ *  watch-time streams (has_videos = 1, 'vibeshort:' marker segment) play
+ *  directly and must stay visible. */
+const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)`;
 
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
@@ -157,7 +159,7 @@ export async function getContinueWatching(
   hideDm = false
 ): Promise<(DramaRow & { episode: number; position_seconds: number; duration_seconds: number | null })[]> {
   try {
-    const where = hideDm ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE 'dailymotion:%')` : "";
+    const where = hideDm ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE '%dailymotion:%' OR d.has_videos = 1)` : "";
     return (await sql.query(
       `SELECT d.*, w.episode, w.position_seconds, w.duration_seconds
        FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
@@ -225,7 +227,7 @@ export async function getStats(): Promise<{ total: number; withVideos: number; w
   const [t, v, a] = await Promise.all([
     sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd}`, []),
     sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd} AND has_videos = 1`, []),
-    sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd} AND alt_source IS NOT NULL AND alt_source != ''`, []),
+    sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd} AND alt_source LIKE '%dailymotion:%'`, []),
   ]);
   return {
     total: Number(t[0].c),
@@ -551,7 +553,7 @@ export async function browseByArtist(
 ): Promise<{ dramas: DramaRow[]; total: number }> {
   // NOTE: never SELECT * here — the full row is ~16MB across all matches,
   // which blows Next.js's 2MB fetch-cache limit and 500s the page.
-  const dmFilter = hideDm ? `AND (alt_source IS NULL OR alt_source NOT LIKE 'dailymotion:%')` : "";
+  const dmFilter = hideDm ? `AND (alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)` : "";
   const rows = (await sql.query(
     `SELECT id, title, poster_url, episode_count, platform, has_videos,
            alt_source, scraped_at, cast_data FROM dramas
@@ -830,7 +832,7 @@ export async function getDramasByIds(ids: string[], hideDm = false): Promise<Dra
   const clean = Array.from(new Set(ids.filter(Boolean))).slice(0, 100);
   if (clean.length === 0) return [];
   try {
-    const dmFilter = hideDm ? `AND (alt_source IS NULL OR alt_source NOT LIKE 'dailymotion:%')` : "";
+    const dmFilter = hideDm ? `AND (alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)` : "";
     const rows = (await sql.query(
       `SELECT ${CARD_COLS} FROM dramas WHERE id = ANY($1) ${dmFilter}`,
       [clean]
