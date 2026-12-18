@@ -1536,9 +1536,14 @@ const TILE_ARTS = [
 ];
 
 function TilesRow({ tiles }: { tiles: { label: string; href: string }[] }) {
+  const padded = [...tiles];
+  for (const t of DISNEY_TILES) {
+    if (padded.length >= 5) break;
+    if (!padded.some((p) => p.href === t.href)) padded.push({ label: t.label, href: t.href });
+  }
   return (
     <div className="grid grid-cols-2 gap-3 px-[4%] pt-4 sm:grid-cols-3 lg:grid-cols-5">
-      {tiles.slice(0, 5).map((t, i) => (
+      {padded.slice(0, 5).map((t, i) => (
         <Link
           key={t.label}
           href={t.href}

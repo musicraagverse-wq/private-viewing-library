@@ -24,10 +24,14 @@ export function hideDailymotion(): boolean {
  *  directly and must stay visible. */
 const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)`;
 
+/** Working-thumbnail condition for home-facing queries (res.chartdrama.com 403s). */
+const THUMB_OK = `(poster_url IS NOT NULL AND poster_url != '' AND poster_url NOT LIKE '%res.chartdrama.com%')`;
+const THUMB_OK_D = `(d.poster_url IS NOT NULL AND d.poster_url != '' AND d.poster_url NOT LIKE '%res.chartdrama.com%')`;
+
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
-  // v3: CARD_COLS gained imdb_wr (2026-12-19) for replica card meta.
-  return unstable_cache(fn, ["db-v3", key], { revalidate: 3600, tags: [`db:${key}`] });
+  // v4: home queries gained the working-thumbnail condition (2026-12-19).
+  return unstable_cache(fn, ["db-v4", key], { revalidate: 3600, tags: [`db:${key}`] });
 }
 
 /** Slim column list for tile/card listings — never fetch episode_urls/synopsis/cast_data per tile. */
@@ -163,7 +167,9 @@ export async function getContinueWatching(
   hideDm = false
 ): Promise<(DramaRow & { episode: number; position_seconds: number; duration_seconds: number | null })[]> {
   try {
-    const where = hideDm ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE '%dailymotion:%' OR d.has_videos = 1)` : "";
+    const where = hideDm
+      ? `WHERE (d.alt_source IS NULL OR d.alt_source NOT LIKE '%dailymotion:%' OR d.has_videos = 1) AND ${THUMB_OK_D}`
+      : `WHERE ${THUMB_OK_D}`;
     return (await sql.query(
       `SELECT d.*, w.episode, w.position_seconds, w.duration_seconds
        FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
@@ -260,7 +266,7 @@ export async function getMyList(limit = 20): Promise<DramaRow[]> {
     const rows = (await sql.query(
       `SELECT ${CARD_COLS.replace(/(\w+)/g, "d.$1")}, MAX(s.added_at) AS saved_at
        FROM saved_dramas s JOIN dramas d ON d.id = s.drama_id
-       WHERE COALESCE(d.is_duplicate,0) = 0
+       WHERE COALESCE(d.is_duplicate,0) = 0 AND ${THUMB_OK_D}
        GROUP BY ${CARD_COLS.replace(/(\w+)/g, "d.$1")}
        ORDER BY saved_at DESC LIMIT $1`,
       [limit]
@@ -482,7 +488,7 @@ export async function getSubtitledDramas(limit = 14, hideDm = false): Promise<Dr
     const dm = hideDm ? `AND ${NO_DM}` : "";
     return (await sql.query(
       `SELECT ${CARD_COLS} FROM dramas
-       WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND has_subtitles = 1 ${dm}
+       WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND has_subtitles = 1 AND ${THUMB_OK} ${dm}
        ORDER BY COALESCE(imdb_wr, 0) DESC, scraped_at DESC LIMIT $1`,
       [limit]
     )) as DramaRow[];
@@ -492,8 +498,8 @@ export async function getSubtitledDramas(limit = 14, hideDm = false): Promise<Dr
 export async function getFreshArrivals(limit = 24, hideDm = false): Promise<DramaRow[]> {
   return cached(`fresh:${limit}:${hideDm ? 1 : 0}`, async (): Promise<DramaRow[]> => {
   const where = hideDm
-    ? `COALESCE(is_duplicate,0) = 0 AND ${NO_DM}`
-    : `COALESCE(is_duplicate,0) = 0`;
+    ? `COALESCE(is_duplicate,0) = 0 AND ${NO_DM} AND ${THUMB_OK}`
+    : `COALESCE(is_duplicate,0) = 0 AND ${THUMB_OK}`;
   return (await sql.query(
     `SELECT ${CARD_COLS} FROM dramas WHERE ${where} ORDER BY scraped_at DESC LIMIT $1`,
     [limit]
@@ -877,7 +883,7 @@ export async function getFeaturedDrama(slot = 0): Promise<DramaRow | null> {
       FROM dramas
       WHERE COALESCE(is_duplicate,0) = 0
         AND has_videos = 1
-        AND poster_url IS NOT NULL AND poster_url != ''
+        AND ${sql.unsafe(THUMB_OK)}
         AND imdb_wr IS NOT NULL AND imdb_votes >= 25 AND imdb_votes <= 5000
       ORDER BY imdb_wr DESC
       LIMIT 1 OFFSET ${slot % 10}
@@ -902,7 +908,7 @@ export async function getDailyPicks(limit = 14, hideDm = false): Promise<DramaRo
     const pool = (await sql`
       SELECT ${sql.unsafe(CARD_COLS)} FROM dramas
       WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1
-        AND poster_url IS NOT NULL AND poster_url != ''
+        AND ${sql.unsafe(THUMB_OK)}
         AND imdb_wr IS NOT NULL
       ORDER BY imdb_wr DESC
       LIMIT 240
@@ -925,7 +931,7 @@ export async function getTrending(limit = 12, hideDm = false): Promise<DramaRow[
     const rows = (await sql.query(
       `SELECT ${CARD_COLS.replace(/(\w+)/g, "d.$1")}, COUNT(*) AS saves
       FROM saved_dramas s JOIN dramas d ON d.id = s.drama_id
-      WHERE COALESCE(d.is_duplicate,0) = 0 ${dmFilter}
+      WHERE COALESCE(d.is_duplicate,0) = 0 AND ${THUMB_OK_D} ${dmFilter}
       GROUP BY d.id
       ORDER BY saves DESC, MAX(s.added_at) DESC
       LIMIT $1`,
@@ -935,7 +941,7 @@ export async function getTrending(limit = 12, hideDm = false): Promise<DramaRow[
     // Fallback: newest watchable dramas
     return (await sql`
       SELECT ${sql.unsafe(CARD_COLS)} FROM dramas
-      WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1
+      WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND ${sql.unsafe(THUMB_OK)}
       ORDER BY scraped_at DESC LIMIT ${limit}
     `) as DramaRow[];
   } catch {
@@ -1119,7 +1125,7 @@ export async function getHiddenGems(limit = 12, hideDm = false): Promise<DramaRo
     const dmFilter = hideDm ? `AND (d.alt_source IS NULL OR d.alt_source NOT LIKE 'dailymotion:%')` : "";
     const rows = (await sql.query(
       `SELECT ${CARD_COLS} FROM dramas d
-      WHERE COALESCE(d.is_duplicate,0) = 0
+      WHERE COALESCE(d.is_duplicate,0) = 0 AND ${THUMB_OK_D}
         AND d.imdb_wr IS NOT NULL AND d.imdb_votes >= 25 AND d.imdb_votes <= 5000
         AND NOT EXISTS (SELECT 1 FROM saved_dramas s WHERE s.drama_id = d.id)
         ${dmFilter}

@@ -80,20 +80,20 @@ export default async function Home({
       browseDramas({ q, source: "", platform, page, perPage: PER_PAGE, onlyWithVideos, sort, epRange, hideDm }),
       countDramas(q, "", platform, epRange, hideDm),
       getPlatforms(hideDm),
-      getFreshArrivals(12, hideDm),
+      getFreshArrivals(18, hideDm),
       getGenres(hideDm),
       getTropes(hideDm),
-      getTopImdb(12, "weighted", hideDm),
+      getTopImdb(20, "weighted", hideDm),
     ]);
     if (!q && !platform && page === 1) {
       // Independent sections — one failing query must not kill the others.
       const [cw, tr, ft, hg, dp, ml, byw] = await Promise.allSettled([
-        getContinueWatching(10, hideDm),
-        getTrending(12, hideDm),
+        getContinueWatching(12, hideDm),
+        getTrending(18, hideDm),
         getFeaturedDrama(rotationSlot()),
-        getHiddenGems(12, hideDm),
-        getDailyPicks(14, hideDm),
-        getMyList(20),
+        getHiddenGems(18, hideDm),
+        getDailyPicks(18, hideDm),
+        getMyList(24),
         getBecauseYouWatched(hideDm),
       ]);
       continueWatching = cw.status === "fulfilled" ? cw.value : [];
@@ -103,6 +103,26 @@ export default async function Home({
       dailyPicks = dp.status === "fulfilled" ? dp.value : [];
       myList = ml.status === "fulfilled" ? ml.value : [];
       becauseYouWatched = byw.status === "fulfilled" ? byw.value : null;
+
+      // Home shows only dramas with a working thumbnail: poster present
+      // and not on the dead res.chartdrama.com host (403s). Posterless
+      // dramas stay in browse/search/watch — just never on home.
+      const hasThumb = (d: { poster_url?: string | null }) =>
+        !!d.poster_url && !d.poster_url.includes("res.chartdrama.com");
+      continueWatching = continueWatching.filter(hasThumb).slice(0, 10);
+      trending = trending.filter(hasThumb).slice(0, 12);
+      freshArrivals = freshArrivals.filter(hasThumb).slice(0, 12);
+      hiddenGems = hiddenGems.filter(hasThumb).slice(0, 12);
+      dailyPicks = dailyPicks.filter(hasThumb).slice(0, 14);
+      myList = myList.filter(hasThumb).slice(0, 20);
+      topImdb = topImdb.filter(hasThumb).slice(0, 12);
+      if (becauseYouWatched) {
+        const dramas = becauseYouWatched.dramas.filter(hasThumb);
+        becauseYouWatched = dramas.length > 0 ? { ...becauseYouWatched, dramas } : null;
+      }
+      if (featured && !hasThumb(featured)) {
+        featured = trending[0] ?? null;
+      }
 
       // Netflix-theme home data (only fetched in that theme): rotating
       // heroes + top genre rows.
@@ -116,18 +136,23 @@ export default async function Home({
           Promise.all(
             todaysGenres.map(async (g) => ({
               genre: g.genre,
-              dramas: (await browseByGenre(g.genre, 1, 14, hideDm)).dramas,
+              dramas: (await browseByGenre(g.genre, 1, 30, hideDm)).dramas
+                .filter(hasThumb)
+                .slice(0, 14),
             }))
           ),
         ]);
-        const heroes = [
+        let heroes = [
           featured,
           h2.status === "fulfilled" ? h2.value : null,
           h3.status === "fulfilled" ? h3.value : null,
-        ].filter((d): d is NonNullable<typeof d> => !!d);
+        ].filter((d): d is NonNullable<typeof d> => !!d && hasThumb(d));
+        if (heroes.length === 0) heroes = trending.slice(0, 3);
         const previewUrls = await getHeroPreviewUrls(heroes.map((h) => h.id)).catch(() => ({}));
         const subtitled =
-          themeCookie === "viki" ? await getSubtitledDramas(14, hideDm).catch(() => []) : [];
+          themeCookie === "viki"
+            ? (await getSubtitledDramas(20, hideDm).catch(() => [])).filter(hasThumb).slice(0, 14)
+            : [];
         netflixData = {
           heroes,
           previewUrls,
@@ -143,7 +168,7 @@ export default async function Home({
           hiddenGems,
           genreRows:
             genreRowResults.status === "fulfilled"
-              ? genreRowResults.value.filter((r) => r.dramas.length >= 6)
+              ? genreRowResults.value.filter((r) => r.dramas.length >= 4)
               : [],
         };
       }
