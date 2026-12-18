@@ -2,6 +2,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
 import { dailyShuffle, istDayNumber, istTodayLabel } from "@/lib/daily";
+import { isSiteTheme } from "@/lib/theme";
 import { MOODS } from "@/lib/moods";
 import DramaCard from "@/components/DramaCard";
 import Pagination from "@/components/Pagination";
@@ -162,7 +163,7 @@ export default async function Home({
       {isHome ? (
         isStreamTheme ? (
           netflixData ? (
-            <NetflixHome data={netflixData} />
+            <NetflixHome data={netflixData} theme={isSiteTheme(themeCookie) ? themeCookie : "netflix"} />
           ) : (
             <div className="callout-info text-center" role="status">
               Busy right now — please refresh in a moment.

@@ -329,7 +329,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   useEffect(() => {
     const update = () => {
       const t = document.documentElement.dataset.theme;
-      const nf = (t === "netflix" || t === "max") && pathname === "/";
+      const nf = t !== "classic" && t !== "youtube" && pathname === "/";
       setOverBillboard(nf && window.scrollY < 40);
     };
     update();

@@ -18,7 +18,7 @@ export default function StackedWordmark({ className = "" }: { className?: string
           aria-hidden="true"
         >
           <circle cx="20" cy="20" r="16.5" fill="none" stroke="#e8e8ec" strokeWidth="6" />
-          <path d="M16.5 13.5v13l11-6.5z" fill="#1ce783" />
+          <path d="M16.5 13.5v13l11-6.5z" style={{ fill: "rgb(var(--c-primary))" }} />
         </svg>
         RT
       </span>

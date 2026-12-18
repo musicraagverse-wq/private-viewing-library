@@ -675,8 +675,9 @@ export default function Player({
               value={muted ? 0 : Math.round(volume * 100)}
               onChange={(e) => onVolumeChange(Number(e.target.value) / 100)}
               onClick={(e) => e.stopPropagation()}
-              className="h-1 w-0 cursor-pointer appearance-none rounded bg-white/30 opacity-0 accent-primary transition-all duration-200 group-hover/vol:w-20 group-hover/vol:opacity-100"
+              className="w-16 cursor-pointer accent-primary sm:w-20"
               aria-label="Volume"
+              title="Volume"
             />
           </div>
           {subLangs.length > 0 && (

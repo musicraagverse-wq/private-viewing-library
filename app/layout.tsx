@@ -5,6 +5,7 @@ import "./globals.css";
 import Chrome from "@/components/Chrome";
 import SwRegister from "@/components/SwRegister";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { isSiteTheme } from "@/lib/theme";
 import { getSavedIds, getProgressMap } from "@/lib/db";
 
 // Colocate functions with the Neon database (us-east-2).
@@ -42,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const token = cookies().get(COOKIE_NAME)?.value;
   const loggedIn = await verifySessionToken(token, process.env.LIBRARY_PASSWORD);
   const themeCookie = cookies().get("sd_theme")?.value;
-  const theme = themeCookie === "classic" || themeCookie === "max" ? themeCookie : "netflix";
+  const theme = isSiteTheme(themeCookie) ? themeCookie : "netflix";
   // Server-embed saved-list ids so hearts/bookmarks are correct on first
   // paint (no client fetch waterfall on every page).
   let initialSaved: { favourite: string[]; watchlater: string[] } | null = null;
@@ -62,7 +63,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var c=document.cookie.match(/(?:^|; )sd_theme=([^;]*)/);var t=c?c[1]:localStorage.getItem('sd_theme');t=(t==='classic'||t==='max'?t:'netflix');if(document.documentElement.dataset.theme!==t){document.documentElement.dataset.theme=t;document.cookie='sd_theme='+t+'; path=/; max-age=31536000; SameSite=Lax';if(!sessionStorage.getItem('sd_theme_sync')){sessionStorage.setItem('sd_theme_sync','1');location.reload()}}}catch(e){}",
+              "try{var c=document.cookie.match(/(?:^|; )sd_theme=([^;]*)/);var t=c?c[1]:localStorage.getItem('sd_theme');var ok=['classic','netflix','max','disney','prime','apple','crunchyroll','hulu','peacock','hotstar','paramount','viki','zee5','sonyliv','youtube'];t=(ok.indexOf(t)>=0?t:'netflix');if(document.documentElement.dataset.theme!==t){document.documentElement.dataset.theme=t;document.cookie='sd_theme='+t+'; path=/; max-age=31536000; SameSite=Lax';if(!sessionStorage.getItem('sd_theme_sync')){sessionStorage.setItem('sd_theme_sync','1');location.reload()}}}catch(e){}",
           }}
         />
       </head>

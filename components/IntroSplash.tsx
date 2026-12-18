@@ -60,7 +60,7 @@ export default function IntroSplash() {
           {letter("H", 1)}
           <svg viewBox="0 0 40 40" className="mx-[0.02em] inline-block h-[0.78em] w-[0.78em] shrink-0" aria-hidden="true">
             <circle cx="20" cy="20" r="16.5" fill="none" stroke="#e8e8ec" strokeWidth="6" className="intro-ring" />
-            <path d="M16.5 13.5v13l11-6.5z" fill="#1ce783" className="intro-play" />
+            <path d="M16.5 13.5v13l11-6.5z" style={{ fill: "rgb(var(--c-primary))" }} className="intro-play" />
           </svg>
           {letter("R", 3)}
           {letter("T", 4)}

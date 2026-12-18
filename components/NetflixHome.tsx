@@ -10,6 +10,7 @@ import { useProgress } from "./Progress";
 import { resolveStream, isResolvableSource, isVibeShortMapped } from "@/lib/stream";
 import type Hls from "hls.js";
 import { formatPlatform } from "@/lib/platforms";
+import { themeMeta, type SiteTheme } from "@/lib/theme";
 import { canonicalizeTagList } from "@/lib/tag-mapping";
 import type { DramaRow } from "@/lib/types";
 
@@ -614,7 +615,13 @@ function HeroPreview({
   );
 }
 
-export default function NetflixHome({ data }: { data: NetflixHomeData }) {
+export default function NetflixHome({
+  data,
+  theme = "netflix",
+}: {
+  data: NetflixHomeData;
+  theme?: SiteTheme;
+}) {
   const router = useRouter();
   const [heroIdx, setHeroIdx] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -646,7 +653,41 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
 
   return (
     <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
-      {hero && (
+      {theme === "youtube" ? (
+        /* YouTube style: chip filter bar + rows, no billboard. */
+        <div className="px-[4%] pt-[104px]">
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+            <Link
+              href="/browse"
+              className="shrink-0 rounded-lg bg-white px-3.5 py-1.5 text-[13px] font-semibold text-black"
+            >
+              All
+            </Link>
+            {data.genreRows.map((row) => (
+              <Link
+                key={row.genre}
+                href={`/genre/${encodeURIComponent(row.genre)}`}
+                className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
+              >
+                {row.genre}
+              </Link>
+            ))}
+            <Link
+              href="/new"
+              className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
+            >
+              New
+            </Link>
+            <Link
+              href="/top-imdb"
+              className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
+            >
+              Top Rated
+            </Link>
+          </div>
+        </div>
+      ) : (
+        hero && (
         <header className="relative h-[68svh] min-h-[480px] overflow-hidden sm:h-[92vh] sm:min-h-[540px]">
           {data.heroes.map((h, i) =>
             h.poster_url ? (
@@ -674,9 +715,9 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--nf-bg)] via-transparent to-transparent" />
           <div className="absolute bottom-[20%] left-[4%] z-10 max-w-xl">
             <p className="mb-2 text-[13px] font-extrabold tracking-[3px] text-[var(--nf-accent)]">
-              SHORTDRAMAS ORIGINAL
+              {themeMeta(theme).kicker}
             </p>
-            <h1 className="text-4xl font-black leading-[1.05] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-5xl">
+            <h1 className="nf-hero-title text-4xl font-black leading-[1.05] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-5xl">
               {hero.title}
             </h1>
             <p className="mt-3 text-[15px] text-white/90">
@@ -712,9 +753,32 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
             HD
           </span>
         </header>
+        )
       )}
 
-      <main className="relative z-10 -mt-28">
+      <main className={`relative z-10 ${theme === "youtube" ? "mt-6" : "-mt-28"}`}>
+        {theme === "disney" && data.genreRows.length > 0 && (
+          /* Disney+ style: genre tiles under the billboard. */
+          <div className="mb-2 grid grid-cols-2 gap-3 px-[4%] pt-10 sm:grid-cols-4">
+            {data.genreRows.slice(0, 4).map((row, i) => (
+              <Link
+                key={row.genre}
+                href={`/genre/${encodeURIComponent(row.genre)}`}
+                className="rounded-xl border border-[var(--nf-accent)]/30 px-4 py-5 text-center text-sm font-extrabold uppercase tracking-wider text-white transition hover:scale-[1.03] hover:border-[var(--nf-accent)]"
+                style={{
+                  background: [
+                    "linear-gradient(135deg,#123a7a,#0c1226)",
+                    "linear-gradient(135deg,#3a2a7a,#14102e)",
+                    "linear-gradient(135deg,#7a2a3a,#2e1016)",
+                    "linear-gradient(135deg,#2a7a5e,#0e2e22)",
+                  ][i % 4],
+                }}
+              >
+                {row.genre}
+              </Link>
+            ))}
+          </div>
+        )}
         {data.continueWatching.length > 0 && (
           <NfRow title="Continue Watching">
             {data.continueWatching.map((c) => (

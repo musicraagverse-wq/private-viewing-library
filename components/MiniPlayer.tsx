@@ -151,6 +151,11 @@ function MiniPlayerUI({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [volume, setVolume] = useState(() => {
+    if (typeof window === "undefined") return 1;
+    const v = parseFloat(localStorage.getItem("sd_volume") ?? "1");
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  });
   const [needsUnmute, setNeedsUnmute] = useState(false);
   const [frac, setFrac] = useState(0);
 
@@ -167,6 +172,7 @@ function MiniPlayerUI({
         const v = parseFloat(localStorage.getItem("sd_speed") ?? "1");
         return [0.5, 0.75, 1, 1.25, 1.5, 2].includes(v) ? v : 1;
       })();
+      video.volume = volume;
       if (!state.autoplay) return;
       video
         .play()
@@ -306,21 +312,50 @@ function MiniPlayerUI({
         </div>
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-3 pb-2.5 pt-8">
           <p className="truncate text-xs font-bold text-white">{state.title}</p>
-          <div className="mt-0.5 flex items-center justify-between">
+          <div className="mt-0.5 flex items-center justify-between gap-2">
             <span className="text-[11px] font-semibold text-white/70">Episode {state.episode}</span>
-            <button
-              onClick={() => {
-                const v = videoRef.current;
-                if (!v) return;
-                v.muted = !v.muted;
-                setMuted(v.muted);
-                if (!v.muted) setNeedsUnmute(false);
-              }}
-              className="rounded px-1 text-sm text-white hover:bg-white/10"
-              aria-label={muted ? "Unmute" : "Mute"}
-            >
-              {muted ? "🔇" : "🔊"}
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => {
+                  const v = videoRef.current;
+                  if (!v) return;
+                  v.muted = !v.muted;
+                  setMuted(v.muted);
+                  if (!v.muted) setNeedsUnmute(false);
+                  try {
+                    localStorage.setItem("sd_muted", v.muted ? "1" : "0");
+                  } catch {}
+                }}
+                className="rounded px-1 text-sm text-white hover:bg-white/10"
+                aria-label={muted ? "Unmute" : "Mute"}
+              >
+                {muted || volume === 0 ? "🔇" : "🔊"}
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={muted ? 0 : Math.round(volume * 100)}
+                onChange={(e) => {
+                  const v = videoRef.current;
+                  const val = Number(e.target.value) / 100;
+                  setVolume(val);
+                  if (v) {
+                    v.volume = val;
+                    v.muted = val === 0;
+                    setMuted(val === 0);
+                    if (val > 0) setNeedsUnmute(false);
+                  }
+                  try {
+                    localStorage.setItem("sd_volume", String(val));
+                    localStorage.setItem("sd_muted", val === 0 ? "1" : "0");
+                  } catch {}
+                }}
+                className="w-14 cursor-pointer accent-primary"
+                aria-label="Volume"
+                title="Volume"
+              />
+            </div>
           </div>
           <div
             className="mt-1.5 h-1 cursor-pointer rounded bg-white/25"

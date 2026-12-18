@@ -47,6 +47,174 @@ html[data-theme="max"] {
   --c-info: 125 211 252;
 }
 
+/* Disney+ style: deep navy + blue glow. */
+html[data-theme="disney"] {
+  --c-bg: 4 7 20;
+  --c-surface: 12 18 38;
+  --c-card: 16 26 51;
+  --c-border: 38 50 94;
+  --c-primary: 47 128 237;
+  --c-primaryhover: 77 148 245;
+  --c-primarydark: 28 92 196;
+  --c-text: 232 238 252;
+  --c-muted: 143 163 217;
+  --c-info: 109 179 255;
+}
+
+/* Prime Video style: blue-gray + Prime blue. */
+html[data-theme="prime"] {
+  --c-bg: 15 23 30;
+  --c-surface: 26 36 47;
+  --c-card: 35 47 60;
+  --c-border: 42 58 71;
+  --c-primary: 0 168 225;
+  --c-primaryhover: 51 185 232;
+  --c-primarydark: 0 119 168;
+  --c-text: 232 241 248;
+  --c-muted: 129 151 168;
+  --c-info: 90 200 245;
+}
+
+/* Apple TV+ style: pure black, white type, Apple blue for site buttons. */
+html[data-theme="apple"] {
+  --c-bg: 0 0 0;
+  --c-surface: 28 28 30;
+  --c-card: 44 44 46;
+  --c-border: 56 56 58;
+  --c-primary: 10 132 255;
+  --c-primaryhover: 64 156 255;
+  --c-primarydark: 0 102 204;
+  --c-text: 245 245 247;
+  --c-muted: 174 174 178;
+  --c-info: 100 210 255;
+}
+
+/* Crunchyroll style: charcoal + bold orange. */
+html[data-theme="crunchyroll"] {
+  --c-bg: 20 21 25;
+  --c-surface: 27 28 33;
+  --c-card: 35 36 43;
+  --c-border: 51 53 61;
+  --c-primary: 244 117 33;
+  --c-primaryhover: 255 138 61;
+  --c-primarydark: 199 90 20;
+  --c-text: 242 242 242;
+  --c-muted: 154 157 168;
+  --c-info: 255 178 125;
+}
+
+/* Hulu style: near-black + Hulu green. */
+html[data-theme="hulu"] {
+  --c-bg: 11 12 15;
+  --c-surface: 21 23 28;
+  --c-card: 29 32 39;
+  --c-border: 42 45 53;
+  --c-primary: 18 183 106;
+  --c-primaryhover: 28 231 131;
+  --c-primarydark: 10 122 69;
+  --c-text: 242 242 242;
+  --c-muted: 154 160 173;
+  --c-info: 125 211 252;
+}
+
+/* Peacock style: black + violet, rainbow accent strip. */
+html[data-theme="peacock"] {
+  --c-bg: 0 0 0;
+  --c-surface: 20 20 20;
+  --c-card: 30 30 30;
+  --c-border: 44 44 44;
+  --c-primary: 123 92 240;
+  --c-primaryhover: 148 120 245;
+  --c-primarydark: 90 63 214;
+  --c-text: 255 255 255;
+  --c-muted: 163 163 163;
+  --c-info: 125 211 252;
+}
+
+/* JioHotstar style: deep blue-black + Hotstar blue. */
+html[data-theme="hotstar"] {
+  --c-bg: 15 16 20;
+  --c-surface: 26 29 36;
+  --c-card: 34 38 47;
+  --c-border: 44 48 60;
+  --c-primary: 31 128 224;
+  --c-primaryhover: 61 151 236;
+  --c-primarydark: 22 99 181;
+  --c-text: 232 236 243;
+  --c-muted: 139 147 165;
+  --c-info: 90 169 240;
+}
+
+/* Paramount+ style: deep-blue gradient canvas + electric blue. */
+html[data-theme="paramount"] {
+  --c-bg: 0 13 33;
+  --c-surface: 0 23 51;
+  --c-card: 0 33 77;
+  --c-border: 13 50 102;
+  --c-primary: 0 100 255;
+  --c-primaryhover: 51 133 255;
+  --c-primarydark: 0 76 196;
+  --c-text: 234 242 255;
+  --c-muted: 125 156 196;
+  --c-info: 77 148 255;
+}
+
+/* Viki style: dark slate + teal-cyan (Asian-drama app identity). */
+html[data-theme="viki"] {
+  --c-bg: 13 17 23;
+  --c-surface: 22 27 34;
+  --c-card: 28 33 41;
+  --c-border: 42 49 60;
+  --c-primary: 0 144 163;
+  --c-primaryhover: 0 195 212;
+  --c-primarydark: 0 107 122;
+  --c-text: 230 237 243;
+  --c-muted: 139 148 158;
+  --c-info: 77 216 230;
+}
+
+/* Zee5 style: deep purple + violet. */
+html[data-theme="zee5"] {
+  --c-bg: 15 6 24;
+  --c-surface: 26 15 46;
+  --c-card: 36 21 64;
+  --c-border: 51 32 79;
+  --c-primary: 168 85 247;
+  --c-primaryhover: 188 116 255;
+  --c-primarydark: 126 47 214;
+  --c-text: 239 233 251;
+  --c-muted: 154 139 184;
+  --c-info: 192 132 252;
+}
+
+/* SonyLIV style: midnight blue + royal blue. */
+html[data-theme="sonyliv"] {
+  --c-bg: 10 14 26;
+  --c-surface: 18 24 48;
+  --c-card: 26 33 69;
+  --c-border: 35 44 79;
+  --c-primary: 47 111 237;
+  --c-primaryhover: 84 138 242;
+  --c-primarydark: 31 79 181;
+  --c-text: 232 237 248;
+  --c-muted: 139 151 184;
+  --c-info: 122 165 245;
+}
+
+/* YouTube style: #0f0f0f + red, blue links. */
+html[data-theme="youtube"] {
+  --c-bg: 15 15 15;
+  --c-surface: 31 31 31;
+  --c-card: 39 39 39;
+  --c-border: 48 48 48;
+  --c-primary: 255 0 0;
+  --c-primaryhover: 255 78 69;
+  --c-primarydark: 204 0 0;
+  --c-text: 241 241 241;
+  --c-muted: 170 170 170;
+  --c-info: 62 166 255;
+}
+
 body {
   @apply bg-bg text-text font-sans antialiased;
 }
@@ -150,6 +318,114 @@ html[data-theme="max"] {
   --nf-link: #d7d7dc;
   --nf-card-radius: 12px;
 }
+html[data-theme="disney"] {
+  --nf-bg: #040714;
+  --nf-surface: #0c1226;
+  --nf-accent: #2f80ed;
+  --nf-match: #6db3ff;
+  --nf-top10: #3d4f85;
+  --nf-link: #6db3ff;
+  --nf-card-radius: 12px;
+}
+html[data-theme="prime"] {
+  --nf-bg: #0f171e;
+  --nf-surface: #1a242f;
+  --nf-accent: #00a8e1;
+  --nf-match: #00a8e1;
+  --nf-top10: #4a6076;
+  --nf-link: #5ac8f5;
+  --nf-card-radius: 8px;
+}
+html[data-theme="apple"] {
+  --nf-bg: #000000;
+  --nf-surface: #1c1c1e;
+  --nf-accent: #0a84ff;
+  --nf-match: #30d158;
+  --nf-top10: #636366;
+  --nf-link: #0a84ff;
+  --nf-card-radius: 10px;
+}
+html[data-theme="crunchyroll"] {
+  --nf-bg: #141519;
+  --nf-surface: #1b1c21;
+  --nf-accent: #f47521;
+  --nf-match: #f47521;
+  --nf-top10: #55565e;
+  --nf-link: #ffb27d;
+  --nf-card-radius: 6px;
+}
+html[data-theme="hulu"] {
+  --nf-bg: #0b0c0f;
+  --nf-surface: #15171c;
+  --nf-accent: #1ce783;
+  --nf-match: #1ce783;
+  --nf-top10: #4a4d55;
+  --nf-link: #1ce783;
+  --nf-card-radius: 8px;
+}
+html[data-theme="peacock"] {
+  --nf-bg: #000000;
+  --nf-surface: #141414;
+  --nf-accent: #7b5cf0;
+  --nf-match: #b7a6ff;
+  --nf-top10: #595959;
+  --nf-link: #7dd3fc;
+  --nf-card-radius: 8px;
+}
+html[data-theme="hotstar"] {
+  --nf-bg: #0f1014;
+  --nf-surface: #1a1d24;
+  --nf-accent: #1f80e0;
+  --nf-match: #1f80e0;
+  --nf-top10: #4a5568;
+  --nf-link: #5aa9f0;
+  --nf-card-radius: 6px;
+}
+html[data-theme="paramount"] {
+  --nf-bg: #000d21;
+  --nf-surface: #001733;
+  --nf-accent: #0064ff;
+  --nf-match: #4d94ff;
+  --nf-top10: #33507d;
+  --nf-link: #4d94ff;
+  --nf-card-radius: 8px;
+}
+html[data-theme="viki"] {
+  --nf-bg: #0d1117;
+  --nf-surface: #161b22;
+  --nf-accent: #00c3d4;
+  --nf-match: #00c3d4;
+  --nf-top10: #3d4a5c;
+  --nf-link: #4dd8e6;
+  --nf-card-radius: 8px;
+}
+html[data-theme="zee5"] {
+  --nf-bg: #0f0618;
+  --nf-surface: #1a0f2e;
+  --nf-accent: #a855f7;
+  --nf-match: #c084fc;
+  --nf-top10: #4a3570;
+  --nf-link: #c084fc;
+  --nf-card-radius: 8px;
+}
+html[data-theme="sonyliv"] {
+  --nf-bg: #0a0e1a;
+  --nf-surface: #121830;
+  --nf-accent: #2f6fed;
+  --nf-match: #2f6fed;
+  --nf-top10: #3a4a75;
+  --nf-link: #7aa5f5;
+  --nf-card-radius: 6px;
+}
+html[data-theme="youtube"] {
+  --nf-bg: #0f0f0f;
+  --nf-surface: #1f1f1f;
+  --nf-accent: #ff0000;
+  --nf-match: #3ea6ff;
+  --nf-top10: #606060;
+  --nf-link: #3ea6ff;
+  --nf-card-radius: 12px;
+}
 
 /* Netflix theme: neutral #141414 canvas, bolder card hover. The header's
    transparent-over-billboard state is handled in SiteNav. */
@@ -169,8 +445,33 @@ html[data-theme="max"] .nf-home {
 html[data-theme="max"] .nf-row-title {
   letter-spacing: -0.01em;
 }
-html[data-theme="max"] .nf-card {
+html:not([data-theme="classic"]) .nf-card {
   border-radius: var(--nf-card-radius);
+}
+html[data-theme="disney"] .nf-home {
+  background:
+    radial-gradient(900px 420px at 20% -80px, rgba(47, 128, 237, 0.28), transparent 60%),
+    #040714;
+}
+html[data-theme="paramount"] body {
+  background: linear-gradient(180deg, #001a3d 0%, #000d21 60%);
+  background-color: #000d21;
+}
+html[data-theme="paramount"] .nf-home {
+  background: linear-gradient(180deg, #001a3d 0%, #000d21 560px, #000d21 100%);
+}
+/* Peacock: rainbow-feather strip under the header. */
+html[data-theme="peacock"] header {
+  border-bottom: 3px solid transparent;
+  border-image: linear-gradient(90deg, #f8c51c, #f26522, #e93cac, #7b5cf0, #2f80ed, #1ce783) 1;
+}
+/* Apple TV+: bigger hero type, airier rows. */
+html[data-theme="apple"] .nf-hero-title {
+  font-size: clamp(2.8rem, 6vw, 4.2rem);
+  letter-spacing: -0.02em;
+}
+html[data-theme="apple"] .nf-row-title {
+  font-size: 1.35rem;
 }
 html[data-theme="max"] .nf-modal {
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -189,27 +490,27 @@ html[data-theme="netflix"] footer {
 
 /* Stream-theme drama hero: taller billboard, sharper backdrop, bigger
    title, white Play button instead of crimson pill. */
-html:is([data-theme="netflix"], [data-theme="max"]) .nf-drama-hero {
+html:not([data-theme="classic"]) .nf-drama-hero {
   min-height: 420px;
   border-color: transparent;
   border-radius: 8px;
 }
-html:is([data-theme="netflix"], [data-theme="max"]) .nf-backdrop-img {
+html:not([data-theme="classic"]) .nf-backdrop-img {
   filter: brightness(0.55) saturate(1.15);
   transform: scale(1.02);
 }
-html:is([data-theme="netflix"], [data-theme="max"]) .nf-drama-title {
+html:not([data-theme="classic"]) .nf-drama-title {
   font-size: 2.6rem;
   font-weight: 900;
   line-height: 1.05;
 }
-html:is([data-theme="netflix"], [data-theme="max"]) .nf-play-btn {
+html:not([data-theme="classic"]) .nf-play-btn {
   background-color: #ffffff;
   color: #000000;
   border-radius: 4px;
   box-shadow: none;
 }
-html:is([data-theme="netflix"], [data-theme="max"]) .nf-play-btn:hover {
+html:not([data-theme="classic"]) .nf-play-btn:hover {
   background-color: rgba(255, 255, 255, 0.75);
 }
 html[data-theme="max"] .nf-play-btn {
@@ -219,6 +520,28 @@ html[data-theme="max"] .nf-play-btn {
 }
 html[data-theme="max"] .nf-play-btn:hover {
   background-color: #4deea0;
+}
+/* Accent Play buttons for the app themes whose identity is a colored CTA. */
+html:is([data-theme="prime"], [data-theme="crunchyroll"], [data-theme="hotstar"], [data-theme="paramount"], [data-theme="zee5"], [data-theme="sonyliv"]) .nf-play-btn {
+  background-color: var(--nf-accent);
+  color: #ffffff;
+  border-radius: 999px;
+}
+html:is([data-theme="prime"], [data-theme="crunchyroll"], [data-theme="hotstar"], [data-theme="paramount"], [data-theme="zee5"], [data-theme="sonyliv"]) .nf-play-btn:hover {
+  background-color: var(--nf-accent);
+  filter: brightness(1.15);
+}
+html[data-theme="viki"] .nf-play-btn {
+  background-color: var(--nf-accent);
+  color: #04222a;
+  border-radius: 999px;
+}
+html[data-theme="viki"] .nf-play-btn:hover {
+  background-color: var(--nf-accent);
+  filter: brightness(1.12);
+}
+html:is([data-theme="apple"], [data-theme="peacock"]) .nf-play-btn {
+  border-radius: 999px;
 }
 
 /* Brand: one uniform stacked wordmark across all themes (Harsh,
