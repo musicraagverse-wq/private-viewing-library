@@ -1221,6 +1221,22 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
           </DisneyRow>
         )}
 
+        {data.myList.length > 0 && (
+          <DisneyRow title="My Watchlist" href="/favourites">
+            {data.myList.map((d) => (
+              <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
+        {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
+          <DisneyRow title={`Because You Watched ${data.becauseYouWatched.sourceTitle}`}>
+            {data.becauseYouWatched.dramas.map((d) => (
+              <DisneyCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </DisneyRow>
+        )}
+
         {data.trending.length > 0 && (
           <DisneyRow title="Recommended For You" href="/explore">
             {data.trending.map((d) => (
