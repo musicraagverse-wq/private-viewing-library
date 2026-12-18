@@ -232,6 +232,25 @@ export default async function Home({
             </Rail>
           )}
 
+          {/* Top 10 — Netflix-style numerals */}
+          {topImdb.length > 0 && (
+            <Rail title="Top 10 Series Today" href="/top-imdb">
+              {topImdb.slice(0, 10).map((d, i) => (
+                <div key={d.id} className="flex shrink-0 items-end">
+                  <span
+                    aria-hidden="true"
+                    className={`z-0 font-black leading-[0.78] text-transparent ${i === 9 ? "-mr-6 tracking-tighter" : "-mr-3"} text-[clamp(90px,13vw,150px)] [-webkit-text-stroke:3px_rgb(var(--c-primary))]`}
+                  >
+                    {i + 1}
+                  </span>
+                  <div className="z-10 w-28 sm:w-32">
+                    <DramaCard drama={d} />
+                  </div>
+                </div>
+              ))}
+            </Rail>
+          )}
+
           {/* Taste quiz — cold-start personalization */}
           <TasteQuiz tropes={tropes} />
 

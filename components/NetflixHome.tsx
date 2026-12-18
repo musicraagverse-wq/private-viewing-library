@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Poster } from "./Poster";
-import { SaveButtons } from "./SavedLists";
+import { SaveButtons, useSavedLists } from "./SavedLists";
 import { useProgress } from "./Progress";
 import { resolveStream, isResolvableSource, isVibeShortMapped } from "@/lib/stream";
 import type Hls from "hls.js";
@@ -121,12 +121,14 @@ function NfCard({
   progress,
   onOpen,
   fluid = false,
+  onRemove,
 }: {
   drama: CardDrama;
   resumeEp?: number;
   progress?: number;
   onOpen: (id: string) => void;
   fluid?: boolean;
+  onRemove?: () => void;
 }) {
   const router = useRouter();
   const nfTheme = useContext(NfThemeCtx);
@@ -149,6 +151,7 @@ function NfCard({
           className="h-full w-full"
           sizes="(max-width: 640px) 144px, 176px"
         />
+        {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {drama.has_videos ? (
           <span className="nf-free-badge absolute left-1.5 top-1.5 rounded bg-[var(--nf-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
             {nfTheme === "prime" ? "Included" : nfTheme === "crunchyroll" ? "▶ Watch" : "▶ Free"}
@@ -187,6 +190,7 @@ function NfCard({
             >
               ▶
             </button>
+            <ListToggle dramaId={drama.id} title={drama.title} />
             <button
               type="button"
               aria-label={`Details for ${drama.title}`}
@@ -194,7 +198,7 @@ function NfCard({
                 e.stopPropagation();
                 onOpen(drama.id);
               }}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/40 text-[11px] text-white hover:border-white"
+              className="ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-white/40 text-[11px] text-white hover:border-white"
             >
               ⌄
             </button>
@@ -683,11 +687,52 @@ function StreamHomeView({
   const [openId, setOpenId] = useState<string | null>(null);
   const [previewActive, setPreviewActive] = useState(false);
 
+  const [cwItems, setCwItems] = useState<ContinueItem[]>(data.continueWatching);
+  const [removedCw, setRemovedCw] = useState<{ item: ContinueItem; index: number } | null>(null);
+  const cwTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removeCw = useCallback((id: string) => {
+    setCwItems((prev) => {
+      const index = prev.findIndex((c) => c.id === id);
+      if (index === -1) return prev;
+      setRemovedCw({ item: prev[index], index });
+      return prev.filter((c) => c.id !== id);
+    });
+    fetch("/api/progress", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drama_id: id }),
+    }).catch(() => {});
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+    cwTimer.current = setTimeout(() => setRemovedCw(null), 6000);
+  }, []);
+  const undoCw = useCallback(() => {
+    setRemovedCw((r) => {
+      if (!r) return null;
+      const { item, index } = r;
+      setCwItems((prev) => {
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, item);
+        return next;
+      });
+      fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          drama_id: item.id,
+          episode: item.episode,
+          position_seconds: item.position_seconds,
+          duration_seconds: item.duration_seconds ?? undefined,
+        }),
+      }).catch(() => {});
+      return null;
+    });
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+  }, []);
   const resumeMap = useMemo(() => {
     const m = new Map<string, ContinueItem>();
-    for (const c of data.continueWatching) m.set(c.id, c);
+    for (const c of cwItems) m.set(c.id, c);
     return m;
-  }, [data.continueWatching]);
+  }, [cwItems]);
 
   useEffect(() => {
     if (data.heroes.length < 2 || openId || previewActive) return;
@@ -781,15 +826,16 @@ function StreamHomeView({
         )}
 
       <main className="relative z-10 -mt-28">
-        {data.continueWatching.length > 0 && (
+        {cwItems.length > 0 && (
           <NfRow title={cwTitle}>
-            {data.continueWatching.map((c) => (
+            {cwItems.map((c) => (
               <NfCard
                 key={c.id}
                 drama={c}
                 resumeEp={c.episode}
                 progress={progressOf(c)}
                 onOpen={open}
+                onRemove={() => removeCw(c.id)}
               />
             ))}
           </NfRow>
@@ -886,6 +932,7 @@ function StreamHomeView({
         />
       )}
     </div>
+    <CwToast removedCw={removedCw} undoCw={undoCw} />
     </NfThemeCtx.Provider>
   );
 }
@@ -910,13 +957,14 @@ function DisneyCard({
   resumeEp,
   progress,
   onOpen,
+  onRemove,
 }: {
   drama: CardDrama;
   resumeEp?: number;
   progress?: number;
   onOpen: (id: string) => void;
+  onRemove?: () => void;
 }) {
-  const router = useRouter();
   const ep = resumeEp ?? 1;
   const ctxProgress = useProgress(drama.id);
   const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
@@ -936,6 +984,7 @@ function DisneyCard({
           className="h-full w-full"
           sizes="(max-width: 640px) 256px, 288px"
         />
+        {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {shownProgress != null && (
           <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
             <span
@@ -944,19 +993,7 @@ function DisneyCard({
             />
           </span>
         )}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
-          <button
-            type="button"
-            aria-label={`Play ${drama.title}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              router.push(watchHref(drama.id, ep));
-            }}
-            className="pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-lg text-black transition hover:bg-white/80"
-          >
-            ▶
-          </button>
-        </div>
+        <CardActions drama={drama} ep={ep} onOpen={onOpen} resumeEp={resumeEp} />
       </div>
       <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
       <p className="mt-0.5 text-xs text-white/55">
@@ -1024,11 +1061,52 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [previewActive, setPreviewActive] = useState(false);
 
+  const [cwItems, setCwItems] = useState<ContinueItem[]>(data.continueWatching);
+  const [removedCw, setRemovedCw] = useState<{ item: ContinueItem; index: number } | null>(null);
+  const cwTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removeCw = useCallback((id: string) => {
+    setCwItems((prev) => {
+      const index = prev.findIndex((c) => c.id === id);
+      if (index === -1) return prev;
+      setRemovedCw({ item: prev[index], index });
+      return prev.filter((c) => c.id !== id);
+    });
+    fetch("/api/progress", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drama_id: id }),
+    }).catch(() => {});
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+    cwTimer.current = setTimeout(() => setRemovedCw(null), 6000);
+  }, []);
+  const undoCw = useCallback(() => {
+    setRemovedCw((r) => {
+      if (!r) return null;
+      const { item, index } = r;
+      setCwItems((prev) => {
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, item);
+        return next;
+      });
+      fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          drama_id: item.id,
+          episode: item.episode,
+          position_seconds: item.position_seconds,
+          duration_seconds: item.duration_seconds ?? undefined,
+        }),
+      }).catch(() => {});
+      return null;
+    });
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+  }, []);
   const resumeMap = useMemo(() => {
     const m = new Map<string, ContinueItem>();
-    for (const c of data.continueWatching) m.set(c.id, c);
+    for (const c of cwItems) m.set(c.id, c);
     return m;
-  }, [data.continueWatching]);
+  }, [cwItems]);
 
   useEffect(() => {
     if (data.heroes.length < 2 || openId || previewActive) return;
@@ -1152,10 +1230,10 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
           ))}
         </div>
 
-        {data.continueWatching.length > 0 && (
+        {cwItems.length > 0 && (
           <DisneyRow title="Continue Watching">
-            {data.continueWatching.map((c) => (
-              <DisneyCard key={c.id} drama={c} resumeEp={c.episode} progress={progressOf(c)} onOpen={open} />
+            {cwItems.map((c) => (
+              <DisneyCard key={c.id} drama={c} resumeEp={c.episode} progress={progressOf(c)} onOpen={open} onRemove={() => removeCw(c.id)} />
             ))}
           </DisneyRow>
         )}
@@ -1200,6 +1278,8 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
           </DisneyRow>
         )}
 
+        <Top10Row top10={data.top10} resumeMap={resumeMap} open={open} />
+
         {data.genreRows.map((row) => (
           <DisneyRow key={row.genre} title={row.genre} href={`/genre/${encodeURIComponent(row.genre)}`}>
             {row.dramas.map((d) => (
@@ -1218,6 +1298,7 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
           onOpen={open}
         />
       )}
+      <CwToast removedCw={removedCw} undoCw={undoCw} />
     </div>
   );
 }
@@ -1233,11 +1314,52 @@ function useHomeState(data: NetflixHomeData) {
   const [heroIdx, setHeroIdx] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [previewActive, setPreviewActive] = useState(false);
+  const [cwItems, setCwItems] = useState<ContinueItem[]>(data.continueWatching);
+  const [removedCw, setRemovedCw] = useState<{ item: ContinueItem; index: number } | null>(null);
+  const cwTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removeCw = useCallback((id: string) => {
+    setCwItems((prev) => {
+      const index = prev.findIndex((c) => c.id === id);
+      if (index === -1) return prev;
+      setRemovedCw({ item: prev[index], index });
+      return prev.filter((c) => c.id !== id);
+    });
+    fetch("/api/progress", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ drama_id: id }),
+    }).catch(() => {});
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+    cwTimer.current = setTimeout(() => setRemovedCw(null), 6000);
+  }, []);
+  const undoCw = useCallback(() => {
+    setRemovedCw((r) => {
+      if (!r) return null;
+      const { item, index } = r;
+      setCwItems((prev) => {
+        const next = [...prev];
+        next.splice(Math.min(index, next.length), 0, item);
+        return next;
+      });
+      fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          drama_id: item.id,
+          episode: item.episode,
+          position_seconds: item.position_seconds,
+          duration_seconds: item.duration_seconds ?? undefined,
+        }),
+      }).catch(() => {});
+      return null;
+    });
+    if (cwTimer.current) clearTimeout(cwTimer.current);
+  }, []);
   const resumeMap = useMemo(() => {
     const m = new Map<string, ContinueItem>();
-    for (const c of data.continueWatching) m.set(c.id, c);
+    for (const c of cwItems) m.set(c.id, c);
     return m;
-  }, [data.continueWatching]);
+  }, [cwItems]);
   useEffect(() => {
     if (data.heroes.length < 2 || openId || previewActive) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1254,7 +1376,7 @@ function useHomeState(data: NetflixHomeData) {
       : c.episode_count
         ? (c.episode / c.episode_count) * 100
         : undefined;
-  return { heroIdx, setHeroIdx, hero, openId, setOpenId, open, previewActive, setPreviewActive, resumeMap, progressOf };
+  return { heroIdx, setHeroIdx, hero, openId, setOpenId, open, previewActive, setPreviewActive, resumeMap, progressOf, cwItems, removeCw, removedCw, undoCw };
 }
 
 type HomeState = ReturnType<typeof useHomeState>;
@@ -1279,6 +1401,143 @@ function HomeModal({ data, s }: { data: NetflixHomeData; s: HomeState }) {
       onClose={() => s.setOpenId(null)}
       onOpen={s.open}
     />
+  );
+}
+
+/** Netflix-style "+ My List" toggle for card hover bars. */
+function ListToggle({ dramaId, title }: { dramaId: string; title: string }) {
+  const { watchlater, toggle } = useSavedLists();
+  const inList = watchlater.has(dramaId);
+  return (
+    <button
+      type="button"
+      aria-label={inList ? `Remove ${title} from My List` : `Add ${title} to My List`}
+      title={inList ? "Remove from My List" : "Add to My List"}
+      onClick={(e) => {
+        e.stopPropagation();
+        toggle(dramaId, "watchlater");
+      }}
+      className={`flex h-8 w-8 items-center justify-center rounded-full border text-sm transition ${inList ? "border-white bg-white text-black" : "border-white/50 text-white hover:border-white"}`}
+    >
+      {inList ? "✓" : "+"}
+    </button>
+  );
+}
+
+/** Netflix-style hover action bar: Play, My List, More Info + meta. */
+function CardActions({
+  drama,
+  ep,
+  onOpen,
+  resumeEp,
+}: {
+  drama: CardDrama;
+  ep: number;
+  onOpen: (id: string) => void;
+  resumeEp?: number;
+}) {
+  const router = useRouter();
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent p-2.5 pt-8 opacity-0 transition duration-200 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-label={`Play ${drama.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            router.push(watchHref(drama.id, ep));
+          }}
+          className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[12px] text-black transition hover:bg-white/75"
+        >
+          ▶
+        </button>
+        <ListToggle dramaId={drama.id} title={drama.title} />
+        <button
+          type="button"
+          aria-label={`Details for ${drama.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen(drama.id);
+          }}
+          className="ml-auto flex h-8 w-8 items-center justify-center rounded-full border border-white/50 text-[12px] text-white transition hover:border-white"
+        >
+          ⌄
+        </button>
+      </div>
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] font-semibold">
+        {drama.imdb_wr ? <span className="text-[var(--nf-match)]">★ {drama.imdb_wr.toFixed(1)}</span> : null}
+        {drama.episode_count ? <span className="text-white/85">{drama.episode_count} eps</span> : null}
+        {resumeEp != null && <span className="text-[var(--nf-match)]">Resume Ep {resumeEp}</span>}
+      </p>
+      <p className="mt-0.5 truncate text-[11px] text-white/60">{genreLine(drama)}</p>
+    </div>
+  );
+}
+
+/** ✕ button to remove a drama from Continue Watching. */
+function RemoveCwButton({ title, onRemove }: { title: string; onRemove: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`Remove ${title} from Continue Watching`}
+      title="Remove from Continue Watching"
+      onClick={(e) => {
+        e.stopPropagation();
+        onRemove();
+      }}
+      className="absolute right-1.5 top-1.5 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-[12px] font-bold text-white backdrop-blur transition hover:bg-[var(--nf-accent)] md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
+    >
+      ✕
+    </button>
+  );
+}
+
+/** Undo toast after removing a Continue Watching item. */
+function CwToast({ removedCw, undoCw }: { removedCw: { item: ContinueItem } | null; undoCw: () => void }) {
+  if (!removedCw) return null;
+  return (
+    <div className="fixed bottom-6 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#1f1f1f] py-2.5 pl-5 pr-2.5 text-sm text-white shadow-2xl ring-1 ring-white/15" role="status">
+      <span className="max-w-[50vw] truncate">Removed “{removedCw.item.title}”</span>
+      <button
+        type="button"
+        onClick={undoCw}
+        className="rounded-full bg-white px-4 py-1.5 font-bold text-black transition hover:bg-white/80"
+      >
+        Undo
+      </button>
+    </div>
+  );
+}
+
+/** Netflix-style Top 10 row with giant numerals (all themes). */
+function Top10Row({
+  top10,
+  resumeMap,
+  open,
+}: {
+  top10: CardDrama[];
+  resumeMap: Map<string, ContinueItem>;
+  open: (id: string) => void;
+}) {
+  if (top10.length === 0) return null;
+  return (
+    <HomeRow title="Top 10 Series Today" href="/top-imdb">
+      {top10.slice(0, 10).map((d, i) => (
+        <div key={d.id} className="flex shrink-0 items-end">
+          <span
+            aria-hidden="true"
+            className={`z-0 font-black leading-[0.78] text-transparent ${
+              i === 9 ? "-mr-7 tracking-tighter" : "-mr-4"
+            } text-[clamp(110px,16vw,190px)] [text-shadow:0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10)] [-webkit-text-stroke:3px_var(--nf-top10)]`}
+          >
+            {i + 1}
+          </span>
+          <div className="z-10 w-28 sm:w-32">
+            <NfCard drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+          </div>
+        </div>
+      ))}
+    </HomeRow>
   );
 }
 
@@ -1346,6 +1605,7 @@ function LandCard({
   ribbon,
   widthClass = "w-64 sm:w-72",
   metaExtra,
+  onRemove,
 }: {
   drama: CardDrama;
   resumeEp?: number;
@@ -1354,8 +1614,8 @@ function LandCard({
   ribbon?: string;
   widthClass?: string;
   metaExtra?: string;
+  onRemove?: () => void;
 }) {
-  const router = useRouter();
   const ep = resumeEp ?? 1;
   const ctxProgress = useProgress(drama.id);
   const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
@@ -1366,10 +1626,11 @@ function LandCard({
       onFocus={() => prefetchDetail(drama.id)}
     >
       <div
-        className="nf-card relative aspect-video cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:scale-[1.04] group-hover:shadow-[0_14px_36px_rgba(0,0,0,0.75)]"
+        className="nf-card relative aspect-video cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:z-20 group-hover:scale-[1.08] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)]"
         onClick={() => onOpen(drama.id)}
       >
         <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 256px, 320px" />
+        {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {ribbon && drama.has_videos ? (
           <span className="absolute left-0 top-2 rounded-r bg-[var(--nf-accent)] px-2 py-0.5 text-[11px] font-bold text-white shadow">
             {ribbon}
@@ -1380,19 +1641,7 @@ function LandCard({
             <span className="nf-progress-fill block h-full bg-[var(--nf-accent)]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
           </span>
         )}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
-          <button
-            type="button"
-            aria-label={`Play ${drama.title}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              router.push(watchHref(drama.id, ep));
-            }}
-            className="nf-play-btn pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-lg text-black transition hover:bg-white/80"
-          >
-            ▶
-          </button>
-        </div>
+        <CardActions drama={drama} ep={ep} onOpen={onOpen} resumeEp={resumeEp} />
       </div>
       <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
       <p className="mt-0.5 text-xs text-white/55">
@@ -1575,9 +1824,9 @@ function SpecialRows({
 }) {
   return (
     <>
-      {data.continueWatching.length > 0 && (
+      {s.cwItems.length > 0 && (
         <HomeRow title={cwLabel}>
-          {data.continueWatching.map((c) =>
+          {s.cwItems.map((c) =>
             renderCwCard ? (
               <Fragment key={c.id}>{renderCwCard(c)}</Fragment>
             ) : (
@@ -1632,7 +1881,7 @@ function PrimeHomeView({ data }: { data: NetflixHomeData }) {
     <LandCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} ribbon="Included" />
   );
   const cwCard = (c: ContinueItem) => (
-    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} ribbon="Included" metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} />
+    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} ribbon="Included" metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} onRemove={() => s.removeCw(c.id)} />
   );
   return (
     <ReplicaShell theme="prime">
@@ -1668,9 +1917,11 @@ function PrimeHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} suffix="" />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1687,6 +1938,7 @@ function AppleHomeView({ data }: { data: NetflixHomeData }) {
       resumeEp={c.episode}
       progress={s.progressOf(c)}
       onOpen={s.open}
+      onRemove={() => s.removeCw(c.id)}
       widthClass="w-80 sm:w-96"
       metaExtra={`Episode ${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""} · ${genreLine(c)}`}
     />
@@ -1705,9 +1957,9 @@ function AppleHomeView({ data }: { data: NetflixHomeData }) {
         overlayClass="from-black/70 via-black/25"
       />
       <main className="relative z-10 -mt-24">
-        {data.continueWatching.length > 0 && (
+        {s.cwItems.length > 0 && (
           <HomeRow title="Up Next" titleClass="text-2xl font-bold">
-            {data.continueWatching.map((c) => (
+            {s.cwItems.map((c) => (
               <Fragment key={c.id}>{upNext(c)}</Fragment>
             ))}
           </HomeRow>
@@ -1747,9 +1999,11 @@ function AppleHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1758,7 +2012,7 @@ function AppleHomeView({ data }: { data: NetflixHomeData }) {
 function MaxHomeView({ data }: { data: NetflixHomeData }) {
   const s = useHomeState(data);
   const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   const spotlight = data.trending[0];
   return (
     <ReplicaShell theme="max">
@@ -1794,9 +2048,11 @@ function MaxHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1808,7 +2064,7 @@ function HuluHomeView({ data }: { data: NetflixHomeData }) {
     <LandCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />
   );
   const cwCard = (c: ContinueItem) => (
-    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} />
+    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} onRemove={() => s.removeCw(c.id)} />
   );
   return (
     <ReplicaShell theme="hulu">
@@ -1840,9 +2096,11 @@ function HuluHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1851,7 +2109,7 @@ function HuluHomeView({ data }: { data: NetflixHomeData }) {
 function CrunchyHomeView({ data }: { data: NetflixHomeData }) {
   const s = useHomeState(data);
   const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   return (
     <ReplicaShell theme="crunchyroll">
       <ReplicaHero
@@ -1886,9 +2144,11 @@ function CrunchyHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} suffix="" />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1897,7 +2157,7 @@ function CrunchyHomeView({ data }: { data: NetflixHomeData }) {
 function PeacockHomeView({ data }: { data: NetflixHomeData }) {
   const s = useHomeState(data);
   const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   return (
     <ReplicaShell theme="peacock">
       <ReplicaHero
@@ -1923,9 +2183,11 @@ function PeacockHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1934,7 +2196,7 @@ function PeacockHomeView({ data }: { data: NetflixHomeData }) {
 function ParamountHomeView({ data }: { data: NetflixHomeData }) {
   const s = useHomeState(data);
   const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   return (
     <ReplicaShell theme="paramount">
       <ReplicaHero
@@ -1964,9 +2226,11 @@ function ParamountHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -1977,13 +2241,14 @@ function VikiCard({
   resumeEp,
   progress,
   onOpen,
+  onRemove,
 }: {
   drama: CardDrama;
   resumeEp?: number;
   progress?: number;
   onOpen: (id: string) => void;
+  onRemove?: () => void;
 }) {
-  const router = useRouter();
   const ep = resumeEp ?? 1;
   const ctxProgress = useProgress(drama.id);
   const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
@@ -1998,6 +2263,7 @@ function VikiCard({
         onClick={() => onOpen(drama.id)}
       >
         <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 144px, 176px" />
+        {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {drama.has_subtitles ? (
           <span className="absolute right-1.5 top-1.5 rounded bg-[#00c3d4] px-1.5 py-0.5 text-[10px] font-bold text-[#04222a]">EN SUBS</span>
         ) : null}
@@ -2006,19 +2272,7 @@ function VikiCard({
             <span className="block h-full bg-[#00c3d4]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
           </span>
         )}
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
-          <button
-            type="button"
-            aria-label={`Play ${drama.title}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              router.push(watchHref(drama.id, ep));
-            }}
-            className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#00c3d4] text-base text-[#04222a] transition hover:bg-[#33d3e2]"
-          >
-            ▶
-          </button>
-        </div>
+        <CardActions drama={drama} ep={ep} onOpen={onOpen} resumeEp={resumeEp} />
       </div>
       <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
       <p className="mt-0.5 text-xs text-white/55">
@@ -2034,7 +2288,7 @@ function VikiCard({
 function VikiHomeView({ data }: { data: NetflixHomeData }) {
   const s = useHomeState(data);
   const card = (d: CardDrama) => <VikiCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <VikiCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <VikiCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   return (
     <ReplicaShell theme="viki">
       <ReplicaHero
@@ -2074,9 +2328,11 @@ function VikiHomeView({ data }: { data: NetflixHomeData }) {
             ))}
           </HomeRow>
         )}
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} suffix="" />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -2092,7 +2348,7 @@ function IndianAppHomeView({ data, theme }: { data: NetflixHomeData; theme: Site
   const s = useHomeState(data);
   const cfg = INDIAN_CONFIG[theme] ?? INDIAN_CONFIG.hotstar;
   const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
-  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />;
   return (
     <ReplicaShell theme={theme}>
       <ReplicaHero data={data} s={s} kicker={cfg.kicker} indicators="dots" ctaClass={cfg.cta} heightClass="h-[60svh] min-h-[420px] sm:h-[74vh]" />
@@ -2123,9 +2379,11 @@ function IndianAppHomeView({ data, theme }: { data: NetflixHomeData; theme: Site
         <TilesRow
           tiles={data.genreRows.slice(0, 5).map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` }))}
         />
+        <Top10Row top10={data.top10} resumeMap={s.resumeMap} open={s.open} />
         <GenreRows data={data} renderCard={card} />
       </main>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }
@@ -2136,24 +2394,26 @@ function YtCard({
   resumeEp,
   progress,
   onOpen,
+  onRemove,
 }: {
   drama: CardDrama;
   resumeEp?: number;
   progress?: number;
   onOpen: (id: string) => void;
+  onRemove?: () => void;
 }) {
-  const router = useRouter();
   const ep = resumeEp ?? 1;
   const ctxProgress = useProgress(drama.id);
   const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
   const channel = drama.platform ? formatPlatform(drama.platform) : "ShortDrama";
   return (
-    <div onMouseEnter={() => prefetchDetail(drama.id)} onFocus={() => prefetchDetail(drama.id)}>
+    <div className="group" onMouseEnter={() => prefetchDetail(drama.id)} onFocus={() => prefetchDetail(drama.id)}>
       <div
         className="relative aspect-video cursor-pointer overflow-hidden rounded-xl transition duration-200 hover:rounded-none"
         onClick={() => onOpen(drama.id)}
       >
         <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 50vw, 320px" />
+        {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {drama.episode_count ? (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold text-white">
             {drama.episode_count} eps
@@ -2164,17 +2424,7 @@ function YtCard({
             <span className="block h-full bg-[#ff0033]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
           </span>
         )}
-        <button
-          type="button"
-          aria-label={`Play ${drama.title}`}
-          onClick={(e) => {
-            e.stopPropagation();
-            router.push(watchHref(drama.id, ep));
-          }}
-          className="absolute inset-0 flex items-center justify-center bg-black/30 text-3xl text-white opacity-0 transition hover:opacity-100"
-        >
-          ▶
-        </button>
+        <CardActions drama={drama} ep={ep} onOpen={onOpen} resumeEp={resumeEp} />
       </div>
       <div className="mt-2.5 flex gap-2.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white" aria-hidden="true">
@@ -2248,12 +2498,12 @@ function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
               { label: "Top Rated", href: "/top-imdb" },
             ]}
           />
-          {data.continueWatching.length > 0 && (
+          {s.cwItems.length > 0 && (
             <section className="mt-4">
               <h2 className="mb-3 text-lg font-bold text-white">Continue watching</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
-                {data.continueWatching.slice(0, 8).map((c) => (
-                  <YtCard key={c.id} drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />
+                {s.cwItems.slice(0, 8).map((c) => (
+                  <YtCard key={c.id} drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} onRemove={() => s.removeCw(c.id)} />
                 ))}
               </div>
             </section>
@@ -2296,6 +2546,21 @@ function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
               </div>
             </section>
           )}
+          {data.top10.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">Top 10 Series Today</h2>
+              <div className="no-scrollbar flex gap-3 overflow-x-auto pb-2">
+                {data.top10.slice(0, 10).map((d, i) => (
+                  <div key={d.id} className="flex shrink-0 items-end">
+                    <span aria-hidden="true" className={`z-0 font-black leading-[0.78] text-transparent ${i === 9 ? "-mr-6 tracking-tighter" : "-mr-3"} text-[clamp(90px,12vw,150px)] [-webkit-text-stroke:3px_#f5f5f1]`}>{i + 1}</span>
+                    <div className="z-10 w-52 sm:w-60">
+                      <YtCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {data.genreRows.map((row) => (
             <section key={row.genre} className="mt-10">
               <h2 className="mb-3 text-lg font-bold text-white">
@@ -2311,6 +2576,7 @@ function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
         </main>
       </div>
       <HomeModal data={data} s={s} />
+      <CwToast removedCw={s.removedCw} undoCw={s.undoCw} />
     </ReplicaShell>
   );
 }

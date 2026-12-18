@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Poster } from "./DramaCard";
 
@@ -16,6 +16,7 @@ type ContinueItem = {
 export default function ContinueWatching({ items }: { items: ContinueItem[] }) {
   const [list, setList] = useState(items);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<{ item: ContinueItem; index: number } | null>(null);
 
   async function remove(id: string) {
     setRemoving(id);
@@ -25,14 +26,62 @@ export default function ContinueWatching({ items }: { items: ContinueItem[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ drama_id: id }),
       });
-      setList((prev) => prev.filter((d) => d.id !== id));
+      setList((prev) => {
+        const index = prev.findIndex((d) => d.id === id);
+        if (index !== -1) setRemoved({ item: prev[index], index });
+        return prev.filter((d) => d.id !== id);
+      });
     } catch {
       // ignore
     }
     setRemoving(null);
   }
 
-  if (list.length === 0) return null;
+  async function undo() {
+    if (!removed) return;
+    const { item, index } = removed;
+    setRemoved(null);
+    setList((prev) => {
+      const next = [...prev];
+      next.splice(Math.min(index, next.length), 0, item);
+      return next;
+    });
+    try {
+      await fetch("/api/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          drama_id: item.id,
+          episode: item.episode,
+          position_seconds: item.position_seconds,
+          duration_seconds: item.duration_seconds ?? undefined,
+        }),
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    if (!removed) return;
+    const t = setTimeout(() => setRemoved(null), 6000);
+    return () => clearTimeout(t);
+  }, [removed]);
+
+  const toast = removed ? (
+    <div className="fixed bottom-6 left-1/2 z-[80] flex -translate-x-1/2 items-center gap-4 rounded-full bg-[#1f1f1f] py-2.5 pl-5 pr-2.5 text-sm text-white shadow-2xl ring-1 ring-white/15" role="status">
+      <span className="max-w-[50vw] truncate">Removed “{removed.item.title}”</span>
+      <button
+        type="button"
+        onClick={undo}
+        className="rounded-full bg-white px-4 py-1.5 font-bold text-black transition hover:bg-white/80"
+      >
+        Undo
+      </button>
+    </div>
+  ) : null;
+
+  if (list.length === 0) return toast;
 
   return (
     <section aria-label="Continue watching">
@@ -77,6 +126,7 @@ export default function ContinueWatching({ items }: { items: ContinueItem[] }) {
           );
         })}
       </div>
+      {toast}
     </section>
   );
 }
