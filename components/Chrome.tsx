@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import SiteNav from "@/components/SiteNav";
 import StackedWordmark from "@/components/BrandMark";
+import IntroSplash from "@/components/IntroSplash";
 import WatchNav from "@/components/WatchNav";
 import { SavedListsProvider } from "@/components/SavedLists";
 
@@ -38,6 +39,7 @@ export default function Chrome({
 
   return (
     <>
+      {loggedIn && <IntroSplash />}
       <SiteNav loggedIn={loggedIn} />
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
         <SavedListsProvider initial={initialSaved}>{children}</SavedListsProvider>
