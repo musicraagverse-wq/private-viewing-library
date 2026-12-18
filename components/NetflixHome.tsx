@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, createContext, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -30,7 +30,11 @@ export interface CardDrama {
   has_videos: number;
   alt_source: string | null;
   genres?: string | null;
+  has_subtitles?: number | null;
 }
+
+/** Active stream theme, for per-theme card badges/labels. */
+const NfThemeCtx = createContext<SiteTheme>("netflix");
 
 export interface NetflixHomeData {
   heroes: DramaRow[];
@@ -45,6 +49,7 @@ export interface NetflixHomeData {
   freshArrivals: DramaRow[];
   hiddenGems: DramaRow[];
   genreRows: { genre: string; dramas: DramaRow[] }[];
+  subtitled?: DramaRow[];
 }
 
 interface DramaDetail {
@@ -114,19 +119,22 @@ function NfCard({
   resumeEp,
   progress,
   onOpen,
+  fluid = false,
 }: {
   drama: CardDrama;
   resumeEp?: number;
   progress?: number;
   onOpen: (id: string) => void;
+  fluid?: boolean;
 }) {
   const router = useRouter();
+  const nfTheme = useContext(NfThemeCtx);
   const ep = resumeEp ?? 1;
   const ctxProgress = useProgress(drama.id);
   const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
   return (
     <div
-      className="group relative w-36 shrink-0 sm:w-44"
+      className={`group relative ${fluid ? "w-full" : "w-36 shrink-0 sm:w-44"}`}
       onMouseEnter={() => prefetchDetail(drama.id)}
       onFocus={() => prefetchDetail(drama.id)}
     >
@@ -141,14 +149,24 @@ function NfCard({
           sizes="(max-width: 640px) 144px, 176px"
         />
         {drama.has_videos ? (
-          <span className="absolute left-1.5 top-1.5 rounded bg-[var(--nf-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
-            ▶ Free
+          <span className="nf-free-badge absolute left-1.5 top-1.5 rounded bg-[var(--nf-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
+            {nfTheme === "prime" ? "Included" : nfTheme === "crunchyroll" ? "▶ Watch" : "▶ Free"}
+          </span>
+        ) : null}
+        {drama.has_subtitles ? (
+          <span className="nf-subs-badge absolute right-1.5 top-1.5 rounded bg-[var(--nf-accent)] px-1.5 py-0.5 text-[10px] font-bold text-[#04222a]">
+            EN SUBS
+          </span>
+        ) : null}
+        {drama.episode_count ? (
+          <span className="nf-eps-chip absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+            {drama.episode_count} eps
           </span>
         ) : null}
         {shownProgress != null && (
           <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
             <span
-              className="block h-full bg-[var(--nf-accent)]"
+              className="nf-progress-fill block h-full bg-[var(--nf-accent)]"
               style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }}
             />
           </span>
@@ -214,7 +232,7 @@ function NfRow({
   };
   return (
     <section
-      className="relative mt-8 [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
+      className="nf-row relative mt-8 [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
     >
       <h2 className="nf-row-title group/title mb-1 px-[4%] text-lg font-bold text-white sm:text-xl">
         {href ? (
@@ -651,7 +669,21 @@ export default function NetflixHome({
         ? (c.episode / c.episode_count) * 100
         : undefined;
 
+  const cwTitle = theme === "apple" ? "Up Next" : theme === "hulu" ? "Keep Watching" : "Continue Watching";
+  const gridDramas = useMemo(() => {
+    const seen = new Set<string>();
+    const out: DramaRow[] = [];
+    for (const d of [...data.trending, ...data.dailyPicks, ...data.freshArrivals, ...data.hiddenGems]) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        out.push(d);
+      }
+    }
+    return out.slice(0, 24);
+  }, [data.trending, data.dailyPicks, data.freshArrivals, data.hiddenGems]);
+
   return (
+    <NfThemeCtx.Provider value={theme}>
     <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
       {theme === "youtube" ? (
         /* YouTube style: chip filter bar + rows, no billboard. */
@@ -726,7 +758,7 @@ export default function NetflixHome({
               <span>{genreLine(hero)}</span>
             </p>
             {hero.synopsis && (
-              <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-white/85">
+              <p className="nf-hero-synopsis mt-2 line-clamp-3 text-[15px] leading-relaxed text-white/85">
                 {hero.synopsis}
               </p>
             )}
@@ -736,7 +768,7 @@ export default function NetflixHome({
                 onClick={() =>
                   router.push(watchHref(hero.id, resumeMap.get(hero.id)?.episode ?? 1))
                 }
-                className="inline-flex items-center gap-2 rounded bg-white px-7 py-2.5 text-[17px] font-bold text-black hover:bg-white/75"
+                className="nf-hero-play inline-flex items-center gap-2 rounded bg-white px-7 py-2.5 text-[17px] font-bold text-black hover:bg-white/75"
               >
                 ▶ Play
               </button>
@@ -780,7 +812,7 @@ export default function NetflixHome({
           </div>
         )}
         {data.continueWatching.length > 0 && (
-          <NfRow title="Continue Watching">
+          <NfRow title={cwTitle}>
             {data.continueWatching.map((c) => (
               <NfCard
                 key={c.id}
@@ -791,6 +823,18 @@ export default function NetflixHome({
               />
             ))}
           </NfRow>
+        )}
+
+        {theme === "youtube" && gridDramas.length > 0 && (
+          /* YouTube style: recommended grid instead of a billboard. */
+          <section className="nf-row relative mt-8 px-[4%]">
+            <h2 className="nf-row-title mb-3 text-lg font-bold text-white sm:text-xl">Recommended</h2>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {gridDramas.map((d) => (
+                <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} fluid />
+              ))}
+            </div>
+          </section>
         )}
 
         {data.myList.length > 0 && (
@@ -817,6 +861,14 @@ export default function NetflixHome({
           </NfRow>
         )}
 
+        {theme === "viki" && data.subtitled && data.subtitled.length > 0 && (
+          <NfRow title="Subtitled Dramas" href="/subtitles">
+            {data.subtitled.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
         {data.trending.length > 0 && (
           <NfRow title="Trending Now" href="/explore">
             {data.trending.map((d) => (
@@ -825,7 +877,7 @@ export default function NetflixHome({
           </NfRow>
         )}
 
-        {data.top10.length > 0 && (
+        {theme !== "youtube" && data.top10.length > 0 && (
           <NfRow title="Top 10 Series Today" href="/top-imdb">
             {data.top10.slice(0, 10).map((d, i) => (
               <div key={d.id} className="flex shrink-0 items-end">
@@ -884,5 +936,6 @@ export default function NetflixHome({
         />
       )}
     </div>
+    </NfThemeCtx.Provider>
   );
 }

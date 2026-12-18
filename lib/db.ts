@@ -26,11 +26,12 @@ const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR ha
 
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
-  return unstable_cache(fn, ["db", key], { revalidate: 3600, tags: [`db:${key}`] });
+  // v2: CARD_COLS gained has_subtitles (2026-12-19) — old entries lack it.
+  return unstable_cache(fn, ["db-v2", key], { revalidate: 3600, tags: [`db:${key}`] });
 }
 
 /** Slim column list for tile/card listings — never fetch episode_urls/synopsis/cast_data per tile. */
-const CARD_COLS = "id, title, poster_url, platform, episode_count, has_videos, alt_source";
+const CARD_COLS = "id, title, poster_url, platform, episode_count, has_videos, alt_source, has_subtitles";
 
 /** Build WHERE clause with $n placeholders for Postgres. */
 function buildWhere(
@@ -472,6 +473,19 @@ export async function getMarathons(limit = 24): Promise<DramaRow[]> {
     WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND episode_count > 0
     ORDER BY episode_count DESC LIMIT ${limit}
   `) as DramaRow[];
+  })();
+}
+
+/** Subtitled watchable dramas (Viki theme's signature row). */
+export async function getSubtitledDramas(limit = 14, hideDm = false): Promise<DramaRow[]> {
+  return cached(`subtitled:${limit}:${hideDm ? 1 : 0}`, async (): Promise<DramaRow[]> => {
+    const dm = hideDm ? `AND ${NO_DM}` : "";
+    return (await sql.query(
+      `SELECT ${CARD_COLS} FROM dramas
+       WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND has_subtitles = 1 ${dm}
+       ORDER BY COALESCE(imdb_wr, 0) DESC, scraped_at DESC LIMIT $1`,
+      [limit]
+    )) as DramaRow[];
   })();
 }
 

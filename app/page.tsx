@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, getMyList, getBecauseYouWatched, getHeroPreviewUrls, getSubtitledDramas, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
 import { dailyShuffle, istDayNumber, istTodayLabel } from "@/lib/daily";
 import { isSiteTheme } from "@/lib/theme";
 import { MOODS } from "@/lib/moods";
@@ -126,9 +126,12 @@ export default async function Home({
           h3.status === "fulfilled" ? h3.value : null,
         ].filter((d): d is NonNullable<typeof d> => !!d);
         const previewUrls = await getHeroPreviewUrls(heroes.map((h) => h.id)).catch(() => ({}));
+        const subtitled =
+          themeCookie === "viki" ? await getSubtitledDramas(14, hideDm).catch(() => []) : [];
         netflixData = {
           heroes,
           previewUrls,
+          subtitled,
           continueWatching,
           myList,
           becauseYouWatched,
