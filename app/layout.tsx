@@ -34,7 +34,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const loggedIn = await verifySessionToken(token, process.env.LIBRARY_PASSWORD);
 
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Set the saved theme before first paint (Classic/Netflix toggle). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var t=localStorage.getItem('sd_theme');document.documentElement.dataset.theme=(t==='netflix'?'netflix':'classic')}catch(e){document.documentElement.dataset.theme='classic'}",
+          }}
+        />
+      </head>
       <body>
         <Chrome loggedIn={loggedIn}>{children}</Chrome>
       </body>

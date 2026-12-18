@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
 import { MOODS } from "@/lib/moods";
 import DramaCard from "@/components/DramaCard";
 import Pagination from "@/components/Pagination";
@@ -9,6 +9,8 @@ import ForYou from "@/components/ForYou";
 import SortSelect from "@/components/SortSelect";
 import EpRangeSelect from "@/components/EpRangeSelect";
 import Hero from "@/components/Hero";
+import ThemeGate from "@/components/ThemeGate";
+import NetflixHome, { type NetflixHomeData } from "@/components/NetflixHome";
 import Rail from "@/components/Rail";
 import { platformLogo, platformInitial, formatPlatform, sortPlatforms } from "@/lib/platforms";
 import { genreIcon, tropeIcon } from "@/lib/tag-icons";
@@ -59,6 +61,7 @@ export default async function Home({
   let tropes: Awaited<ReturnType<typeof getTropes>> = [];
   let featured: Awaited<ReturnType<typeof getFeaturedDrama>> = null;
   let hiddenGems: Awaited<ReturnType<typeof getHiddenGems>> = [];
+  let netflixData: NetflixHomeData | null = null;
   let dbError = false;
 
   try {
@@ -83,6 +86,36 @@ export default async function Home({
       trending = tr.status === "fulfilled" ? tr.value : [];
       featured = ft.status === "fulfilled" ? ft.value : null;
       hiddenGems = hg.status === "fulfilled" ? hg.value : [];
+
+      // Netflix-theme home data: rotating heroes + top genre rows.
+      const slot = rotationSlot();
+      const [h2, h3, genreRowResults] = await Promise.allSettled([
+        getFeaturedDrama(slot + 1),
+        getFeaturedDrama(slot + 2),
+        Promise.all(
+          genres.slice(0, 5).map(async (g) => ({
+            genre: g.genre,
+            dramas: (await browseByGenre(g.genre, 1, 14, hideDm)).dramas,
+          }))
+        ),
+      ]);
+      const heroes = [
+        featured,
+        h2.status === "fulfilled" ? h2.value : null,
+        h3.status === "fulfilled" ? h3.value : null,
+      ].filter((d): d is NonNullable<typeof d> => !!d);
+      netflixData = {
+        heroes,
+        continueWatching,
+        trending,
+        top10: topImdb.slice(0, 10),
+        freshArrivals,
+        hiddenGems,
+        genreRows:
+          genreRowResults.status === "fulfilled"
+            ? genreRowResults.value.filter((r) => r.dramas.length >= 6)
+            : [],
+      };
     }
   } catch {
     dbError = true;
@@ -100,7 +133,18 @@ export default async function Home({
       )}
 
       {isHome ? (
-        <>
+        <ThemeGate
+          netflix={
+            netflixData ? (
+              <NetflixHome data={netflixData} />
+            ) : (
+              <div className="callout-info text-center" role="status">
+                Busy right now — please refresh in a moment.
+              </div>
+            )
+          }
+          classic={
+            <>
           {/* Cinematic hero */}
           {featured && <Hero drama={featured} />}
 
@@ -273,7 +317,9 @@ export default async function Home({
               })}
             </div>
           </section>
-        </>
+            </>
+          }
+        />
       ) : (
         <>
           {/* Search/Browse results */}

@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import LogoutButton, { LogoutMenuItem } from "./LogoutButton";
 import HideDmToggle from "./HideDmToggle";
+import ThemeToggle from "./ThemeToggle";
 
 export const MAIN_LINKS = [
   { href: "/", label: "Home" },
@@ -386,6 +387,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
         {/* Utility area */}
         <div className="ml-auto hidden items-center gap-1 md:flex">
           <SearchBox />
+          <ThemeToggle />
           <HideDmToggle />
           {utilLink("/favourites", "Favourites", HeartIcon)}
           {utilLink("/watch-later", "Watch Later", BookmarkIcon)}

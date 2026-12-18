@@ -1,0 +1,567 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Poster } from "./Poster";
+import { SaveButtons } from "./SavedLists";
+import { formatPlatform } from "@/lib/platforms";
+import { canonicalizeTagList } from "@/lib/tag-mapping";
+import type { DramaRow } from "@/lib/types";
+
+type ContinueItem = DramaRow & {
+  episode: number;
+  position_seconds: number;
+  duration_seconds: number | null;
+};
+
+/** Minimal card shape (TopImdbEntry rows carry only these fields). */
+export interface CardDrama {
+  id: string;
+  title: string;
+  poster_url: string | null;
+  episode_count: number | null;
+  platform: string | null;
+  has_videos: number;
+  alt_source: string | null;
+  genres?: string | null;
+}
+
+export interface NetflixHomeData {
+  heroes: DramaRow[];
+  continueWatching: ContinueItem[];
+  trending: DramaRow[];
+  top10: CardDrama[];
+  freshArrivals: DramaRow[];
+  hiddenGems: DramaRow[];
+  genreRows: { genre: string; dramas: DramaRow[] }[];
+}
+
+interface DramaDetail {
+  id: string;
+  title: string;
+  poster_url: string | null;
+  synopsis: string | null;
+  platform: string | null;
+  episode_count: number;
+  genres: string | null;
+  tropes: string | null;
+  has_videos: number;
+  imdb_wr: number | null;
+  imdb_rating: number | null;
+}
+
+function parseTags(raw: string | null, kind: "genre" | "trope"): string[] {
+  if (!raw) return [];
+  try {
+    const list = JSON.parse(raw);
+    if (!Array.isArray(list)) return [];
+    return canonicalizeTagList(list, kind).map((t) => t.canonical);
+  } catch {
+    return [];
+  }
+}
+
+function genreLine(d: { genres?: string | null }): string {
+  return parseTags(d.genres ?? null, "genre").slice(0, 3).join(" • ");
+}
+
+function watchHref(id: string, ep: number) {
+  return `/watch/${encodeURIComponent(id)}/${ep}`;
+}
+
+function NfCard({
+  drama,
+  resumeEp,
+  progress,
+  onOpen,
+}: {
+  drama: CardDrama;
+  resumeEp?: number;
+  progress?: number;
+  onOpen: (id: string) => void;
+}) {
+  const router = useRouter();
+  const ep = resumeEp ?? 1;
+  return (
+    <div className="group relative w-36 shrink-0 sm:w-44">
+      <div
+        className="relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md transition duration-300 group-hover:scale-[1.22] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)] group-hover:z-20"
+        onClick={() => onOpen(drama.id)}
+      >
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" />
+        {drama.has_videos ? (
+          <span className="absolute left-1.5 top-1.5 rounded bg-[#e50914] px-1.5 py-0.5 text-[10px] font-bold text-white">
+            ▶ Free
+          </span>
+        ) : null}
+        {progress != null && (
+          <span className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+            <span
+              className="block h-full bg-[#e50914]"
+              style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
+            />
+          </span>
+        )}
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-full z-30 mt-1 rounded-md bg-[#181818] p-2.5 opacity-0 shadow-[0_16px_44px_rgba(0,0,0,0.85)] transition duration-200 group-hover:pointer-events-auto group-hover:opacity-100">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={`Play ${drama.title}`}
+            onClick={() => router.push(watchHref(drama.id, ep))}
+            className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[11px] text-black hover:bg-white/75"
+          >
+            ▶
+          </button>
+          <button
+            type="button"
+            aria-label={`Details for ${drama.title}`}
+            onClick={() => onOpen(drama.id)}
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/40 text-[11px] text-white hover:border-white"
+          >
+            ⌄
+          </button>
+          <span className="ml-auto text-[11px] font-semibold text-white/80">
+            {drama.episode_count} eps
+          </span>
+        </div>
+        <p className="mt-1.5 line-clamp-2 text-[12px] font-semibold leading-snug text-white">
+          {drama.title}
+        </p>
+        <p className="mt-0.5 truncate text-[11px] text-white/60">{genreLine(drama)}</p>
+        {resumeEp != null && (
+          <p className="mt-0.5 text-[11px] font-semibold text-[#46d369]">Resume Ep {resumeEp}</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NfRow({
+  title,
+  href,
+  children,
+}: {
+  title: string;
+  href?: string;
+  children: React.ReactNode;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scroll = (dir: 1 | -1) =>
+    trackRef.current?.scrollBy({ left: dir * 720, behavior: "smooth" });
+  return (
+    <section className="relative mt-8">
+      <h2 className="group/title mb-1 px-[4%] text-lg font-bold text-white sm:text-xl">
+        {href ? (
+          <Link href={href} className="hover:text-white/80">
+            {title}
+            <span className="ml-2 align-middle text-[11px] font-semibold text-[#54b9c5] opacity-0 transition group-hover/title:opacity-100">
+              Explore All ›
+            </span>
+          </Link>
+        ) : (
+          title
+        )}
+      </h2>
+      <div className="group/row relative">
+        <button
+          type="button"
+          aria-label="Scroll left"
+          onClick={() => scroll(-1)}
+          className="absolute bottom-0 left-0 top-0 z-40 w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100"
+        >
+          ‹
+        </button>
+        <div
+          ref={trackRef}
+          className="no-scrollbar flex gap-2 overflow-x-auto px-[4%] py-6"
+        >
+          {children}
+        </div>
+        <button
+          type="button"
+          aria-label="Scroll right"
+          onClick={() => scroll(1)}
+          className="absolute bottom-0 right-0 top-0 z-40 w-[4%] min-w-9 bg-black/50 text-2xl text-white opacity-0 transition hover:bg-black/70 group-hover/row:opacity-100"
+        >
+          ›
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function DetailModal({
+  dramaId,
+  resumeEp,
+  moreLikeThis,
+  onClose,
+  onOpen,
+}: {
+  dramaId: string;
+  resumeEp?: number;
+  moreLikeThis: DramaRow[];
+  onClose: () => void;
+  onOpen: (id: string) => void;
+}) {
+  const router = useRouter();
+  const [detail, setDetail] = useState<DramaDetail | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    setDetail(null);
+    setFailed(false);
+    fetch(`/api/drama?id=${encodeURIComponent(dramaId)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("bad"))))
+      .then((d) => live && setDetail(d))
+      .catch(() => live && setFailed(true));
+    return () => {
+      live = false;
+    };
+  }, [dramaId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
+
+  const ep = resumeEp ?? 1;
+  const rating = detail?.imdb_wr ?? detail?.imdb_rating ?? null;
+  const genres = detail ? parseTags(detail.genres, "genre") : [];
+  const tropes = detail ? parseTags(detail.tropes, "trope") : [];
+  const epCount = detail?.episode_count ?? 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] overflow-y-auto bg-black/70"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      role="dialog"
+      aria-modal="true"
+      aria-label={detail?.title ?? "Drama details"}
+    >
+      <div className="mx-auto my-8 w-[min(860px,94vw)] overflow-hidden rounded-lg bg-[#181818] shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
+        <div className="relative h-[340px] sm:h-[420px]">
+          {detail?.poster_url ? (
+            <img
+              src={detail.poster_url}
+              alt=""
+              className="h-full w-full object-cover object-[center_25%]"
+            />
+          ) : (
+            <div className="h-full w-full bg-[#262626]" />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-transparent to-transparent" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#181818] text-white hover:bg-[#262626]"
+          >
+            ✕
+          </button>
+          <div className="absolute inset-x-6 bottom-6 sm:inset-x-10">
+            <h2 className="text-3xl font-black text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.7)] sm:text-4xl">
+              {detail?.title ?? "Loading…"}
+            </h2>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => router.push(watchHref(dramaId, ep))}
+                className="inline-flex items-center gap-2 rounded bg-white px-6 py-2 text-[15px] font-bold text-black hover:bg-white/75"
+              >
+                ▶ {resumeEp ? `Resume Ep ${ep}` : "Play"}
+              </button>
+              <SaveButtons dramaId={dramaId} />
+              <Link
+                href={`/drama/${encodeURIComponent(dramaId)}`}
+                className="inline-flex items-center gap-2 rounded bg-[rgba(109,109,110,0.7)] px-5 py-2 text-[15px] font-bold text-white hover:bg-[rgba(109,109,110,0.4)]"
+              >
+                Full details
+              </Link>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-6 pb-10 pt-5 sm:px-10">
+          {failed && (
+            <p className="text-sm text-white/70">
+              Couldn&apos;t load details — open the full page instead.
+            </p>
+          )}
+          {detail && (
+            <>
+              <p className="text-sm text-white/85">
+                {rating != null && (
+                  <span className="mr-3 font-bold text-[#46d369]">
+                    {Math.round(rating * 10)}% Match
+                  </span>
+                )}
+                <span className="mr-3">{epCount} Episodes</span>
+                {detail.platform && <span className="mr-3">{formatPlatform(detail.platform)}</span>}
+                <span className="rounded border border-white/40 px-1.5 py-0.5 text-[11px]">HD</span>
+              </p>
+              {detail.synopsis && (
+                <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/90">
+                  {detail.synopsis}
+                </p>
+              )}
+              {(genres.length > 0 || tropes.length > 0) && (
+                <p className="mt-3 text-[13px] text-white/60">
+                  {genres.length > 0 && (
+                    <>
+                      <span className="text-white/40">Genres: </span>
+                      {genres.slice(0, 5).join(", ")}
+                    </>
+                  )}
+                  {tropes.length > 0 && (
+                    <>
+                      <br />
+                      <span className="text-white/40">Tropes: </span>
+                      {tropes.slice(0, 5).join(", ")}
+                    </>
+                  )}
+                </p>
+              )}
+
+              <h3 className="mb-2 mt-8 text-xl font-bold text-white">Episodes</h3>
+              <div>
+                {Array.from({ length: Math.min(epCount, 10) }, (_, i) => i + 1).map((n) => (
+                  <Link
+                    key={n}
+                    href={watchHref(dramaId, n)}
+                    className="flex items-center gap-4 border-t border-white/15 px-2 py-3 hover:bg-white/5"
+                  >
+                    <span className="w-6 text-center text-lg text-white/60">{n}</span>
+                    <span className="flex h-[54px] w-24 shrink-0 items-center justify-center rounded bg-[#262626] text-white">
+                      ▶
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-white">
+                        Episode {n}
+                        {resumeEp === n && (
+                          <span className="ml-2 text-xs font-bold text-[#46d369]">Resume</span>
+                        )}
+                      </span>
+                      <span className="block truncate text-[13px] text-white/50">{detail.title}</span>
+                    </span>
+                  </Link>
+                ))}
+                {epCount > 10 && (
+                  <Link
+                    href={`/drama/${encodeURIComponent(dramaId)}`}
+                    className="mt-3 inline-block text-sm font-semibold text-[#54b9c5] hover:underline"
+                  >
+                    See all {epCount} episodes →
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
+
+          {moreLikeThis.length > 0 && (
+            <>
+              <h3 className="mb-3 mt-8 text-xl font-bold text-white">More Like This</h3>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {moreLikeThis.slice(0, 6).map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => onOpen(d.id)}
+                    className="overflow-hidden rounded-md bg-[#2f2f2f] text-left hover:bg-[#3a3a3a]"
+                  >
+                    <span className="relative block aspect-[16/10]">
+                      <Poster title={d.title} posterUrl={d.poster_url} className="h-full w-full" />
+                    </span>
+                    <span className="block p-2.5">
+                      <span className="line-clamp-2 block text-[13px] font-semibold text-white">
+                        {d.title}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] text-white/55">
+                        {d.episode_count} episodes
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function NetflixHome({ data }: { data: NetflixHomeData }) {
+  const router = useRouter();
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const resumeMap = useMemo(() => {
+    const m = new Map<string, ContinueItem>();
+    for (const c of data.continueWatching) m.set(c.id, c);
+    return m;
+  }, [data.continueWatching]);
+
+  useEffect(() => {
+    if (data.heroes.length < 2) return;
+    const t = setInterval(
+      () => setHeroIdx((i) => (i + 1) % data.heroes.length),
+      9000
+    );
+    return () => clearInterval(t);
+  }, [data.heroes.length]);
+
+  const hero = data.heroes[heroIdx] ?? data.heroes[0];
+  const open = useCallback((id: string) => setOpenId(id), []);
+  const progressOf = (c: ContinueItem) =>
+    c.duration_seconds && c.duration_seconds > 0
+      ? (c.position_seconds / c.duration_seconds) * 100
+      : c.episode_count
+        ? (c.episode / c.episode_count) * 100
+        : undefined;
+
+  return (
+    <div className="relative left-1/2 -mt-6 w-screen -translate-x-1/2 bg-[#141414] pb-16 text-white">
+      {hero && (
+        <header className="relative h-[92vh] min-h-[540px] overflow-hidden">
+          {hero.poster_url && (
+            <img
+              key={hero.id}
+              src={hero.poster_url}
+              alt=""
+              className="absolute inset-0 h-full w-full object-cover object-[center_20%] brightness-[0.72]"
+            />
+          )}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/95 via-[#141414]/55 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
+          <div className="absolute bottom-[20%] left-[4%] z-10 max-w-xl">
+            <p className="mb-2 text-[13px] font-extrabold tracking-[3px] text-[#e50914]">
+              SHORTDRAMAS ORIGINAL
+            </p>
+            <h1 className="text-4xl font-black leading-[1.05] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-5xl">
+              {hero.title}
+            </h1>
+            <p className="mt-3 text-[15px] text-white/90">
+              <span className="mr-3 font-bold text-[#46d369]">{hero.episode_count} Episodes</span>
+              {hero.platform && <span className="mr-3">{formatPlatform(hero.platform)}</span>}
+              <span>{genreLine(hero)}</span>
+            </p>
+            {hero.synopsis && (
+              <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-white/85">
+                {hero.synopsis}
+              </p>
+            )}
+            <div className="mt-5 flex gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  router.push(watchHref(hero.id, resumeMap.get(hero.id)?.episode ?? 1))
+                }
+                className="inline-flex items-center gap-2 rounded bg-white px-7 py-2.5 text-[17px] font-bold text-black hover:bg-white/75"
+              >
+                ▶ Play
+              </button>
+              <button
+                type="button"
+                onClick={() => open(hero.id)}
+                className="inline-flex items-center gap-2 rounded bg-[rgba(109,109,110,0.7)] px-6 py-2.5 text-[17px] font-bold text-white hover:bg-[rgba(109,109,110,0.4)]"
+              >
+                ⓘ More Info
+              </button>
+            </div>
+          </div>
+          <span className="absolute bottom-[24%] right-0 border-l-[3px] border-white bg-black/40 py-1.5 pl-3 pr-10 text-sm">
+            HD
+          </span>
+        </header>
+      )}
+
+      <main className="relative z-10 -mt-28">
+        {data.continueWatching.length > 0 && (
+          <NfRow title="Continue Watching">
+            {data.continueWatching.map((c) => (
+              <NfCard
+                key={c.id}
+                drama={c}
+                resumeEp={c.episode}
+                progress={progressOf(c)}
+                onOpen={open}
+              />
+            ))}
+          </NfRow>
+        )}
+
+        {data.trending.length > 0 && (
+          <NfRow title="Trending Now" href="/explore">
+            {data.trending.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
+        {data.top10.length > 0 && (
+          <NfRow title="Top 10 Series Today" href="/top-imdb">
+            {data.top10.slice(0, 10).map((d, i) => (
+              <div key={d.id} className="flex shrink-0 items-end">
+                <span
+                  aria-hidden="true"
+                  className="z-0 -mr-4 text-[150px] font-black leading-[0.78] text-[#141414] [-webkit-text-stroke:4px_#595959] sm:text-[190px]"
+                >
+                  {i + 1}
+                </span>
+                <div className="z-10 w-28 sm:w-32">
+                  <NfCard drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+                </div>
+              </div>
+            ))}
+          </NfRow>
+        )}
+
+        {data.freshArrivals.length > 0 && (
+          <NfRow title="New Arrivals" href="/new">
+            {data.freshArrivals.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
+        {data.hiddenGems.length > 0 && (
+          <NfRow title="Hidden Gems" href="/top-imdb">
+            {data.hiddenGems.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
+        {data.genreRows.map((row) => (
+          <NfRow
+            key={row.genre}
+            title={`${row.genre} Dramas`}
+            href={`/genre/${encodeURIComponent(row.genre)}`}
+          >
+            {row.dramas.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        ))}
+      </main>
+
+      {openId && (
+        <DetailModal
+          dramaId={openId}
+          resumeEp={resumeMap.get(openId)?.episode}
+          moreLikeThis={data.trending.filter((d) => d.id !== openId)}
+          onClose={() => setOpenId(null)}
+          onOpen={open}
+        />
+      )}
+    </div>
+  );
+}

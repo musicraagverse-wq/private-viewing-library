@@ -84,3 +84,58 @@ body {
 .animate-fade-in {
   animation: fade-in 0.25s ease-out;
 }
+
+/* ---------- Classic / Netflix theme toggle ---------- */
+/* ThemeGate branches: exactly one shows, keyed on html[data-theme]
+   (set pre-paint by the layout's inline script). */
+.theme-netflix-only {
+  display: none;
+}
+html[data-theme="netflix"] .theme-netflix-only {
+  display: block;
+}
+html[data-theme="netflix"] .theme-classic-only {
+  display: none;
+}
+
+/* Netflix theme: neutral #141414 canvas, solid nav, bolder card hover. */
+html[data-theme="netflix"] body {
+  background-color: #141414;
+}
+html[data-theme="netflix"] header {
+  background-color: rgba(20, 20, 20, 0.94);
+  border-bottom-color: transparent;
+}
+html[data-theme="netflix"] .card-hover:hover {
+  transform: scale(1.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
+}
+html[data-theme="netflix"] footer {
+  border-top-color: #262626;
+}
+
+/* Netflix drama hero: taller billboard, sharper backdrop, bigger title,
+   white Play button (Netflix-style) instead of crimson pill. */
+html[data-theme="netflix"] .nf-drama-hero {
+  min-height: 420px;
+  border-color: transparent;
+  border-radius: 8px;
+}
+html[data-theme="netflix"] .nf-backdrop-img {
+  filter: brightness(0.55) saturate(1.15);
+  transform: scale(1.02);
+}
+html[data-theme="netflix"] .nf-drama-title {
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1.05;
+}
+html[data-theme="netflix"] .nf-play-btn {
+  background-color: #ffffff;
+  color: #000000;
+  border-radius: 4px;
+  box-shadow: none;
+}
+html[data-theme="netflix"] .nf-play-btn:hover {
+  background-color: rgba(255, 255, 255, 0.75);
+}
