@@ -98,14 +98,15 @@ html[data-theme="netflix"] {
   --nf-link: #54b9c5;
   --nf-card-radius: 6px;
 }
-/* Max theme: HBO Max's deep blue-violet canvas + Hulu's green accent. */
+/* Max theme: current HBO Max identity is black + silver (no blue);
+   Hulu green stays as the accent. */
 html[data-theme="max"] {
-  --nf-bg: #070b1d;
-  --nf-surface: #0d1330;
+  --nf-bg: #000000;
+  --nf-surface: #161616;
   --nf-accent: #1ce783;
   --nf-match: #1ce783;
-  --nf-top10: #3d7bff;
-  --nf-link: #7dd3fc;
+  --nf-top10: #8e8e93;
+  --nf-link: #d7d7dc;
   --nf-card-radius: 12px;
 }
 
@@ -115,14 +116,14 @@ html[data-theme="netflix"] body {
   background-color: #141414;
 }
 html[data-theme="max"] body {
-  background: linear-gradient(180deg, #0b1030 0%, #070b1d 420px, #070b1d 100%);
-  background-color: #070b1d;
+  background: linear-gradient(180deg, #101010 0%, #000000 420px, #000000 100%);
+  background-color: #000000;
 }
 html[data-theme="max"] .nf-home {
   background:
-    radial-gradient(1100px 520px at 18% -60px, rgba(61, 123, 255, 0.22), transparent 60%),
-    radial-gradient(900px 480px at 88% -40px, rgba(167, 139, 250, 0.16), transparent 60%),
-    linear-gradient(180deg, #0b1030 0%, #070b1d 560px, #070b1d 100%);
+    radial-gradient(1100px 520px at 18% -60px, rgba(255, 255, 255, 0.07), transparent 60%),
+    radial-gradient(900px 480px at 88% -40px, rgba(255, 255, 255, 0.05), transparent 60%),
+    linear-gradient(180deg, #101010 0%, #000000 560px, #000000 100%);
 }
 html[data-theme="max"] .nf-row-title {
   letter-spacing: -0.01em;
@@ -131,11 +132,11 @@ html[data-theme="max"] .nf-card {
   border-radius: var(--nf-card-radius);
 }
 html[data-theme="max"] .nf-modal {
-  border: 1px solid rgba(125, 211, 252, 0.18);
-  box-shadow: 0 24px 80px rgba(61, 123, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.9);
 }
 html[data-theme="max"] footer {
-  border-top-color: rgba(125, 211, 252, 0.15);
+  border-top-color: rgba(255, 255, 255, 0.12);
 }
 html[data-theme="netflix"] .card-hover:hover {
   transform: scale(1.08);
