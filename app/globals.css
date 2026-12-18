@@ -4,19 +4,19 @@
 
 :root {
   color-scheme: dark;
-  /* Classic (Crimson Cinema) palette — RGB triplets for Tailwind alpha. */
-  --c-bg: 12 10 11;
-  --c-surface: 26 18 20;
-  --c-card: 38 22 25;
-  --c-border: 61 35 41;
-  --c-primary: 229 9 20;
-  --c-primaryhover: 246 18 29;
-  --c-primarydark: 139 10 18;
+  /* Classic palette — Viki teal on dark slate (Harsh, 2026-12-19). RGB triplets for Tailwind alpha. */
+  --c-bg: 13 17 23;
+  --c-surface: 22 27 34;
+  --c-card: 28 33 41;
+  --c-border: 42 49 60;
+  --c-primary: 0 144 163;
+  --c-primaryhover: 0 195 212;
+  --c-primarydark: 0 107 122;
   --c-danger: 255 69 58;
-  --c-text: 245 245 247;
-  --c-muted: 168 160 163;
+  --c-text: 230 237 243;
+  --c-muted: 139 148 158;
   --c-gold: 245 197 24;
-  --c-info: 86 153 255;
+  --c-info: 77 216 230;
 }
 
 /* Netflix theme: neutral grays + Netflix red, site-wide. */

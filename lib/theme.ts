@@ -40,7 +40,7 @@ export const THEMES: ThemeMeta[] = [
   { id: "zee5", label: "Zee5", dot: "#a855f7", kicker: "SHORTDRAMAS ORIGINAL" },
   { id: "sonyliv", label: "SonyLIV", dot: "#2f6fed", kicker: "SHORTDRAMAS ORIGINAL" },
   { id: "youtube", label: "YouTube", dot: "#ff0000", kicker: "SHORTDRAMAS ORIGINAL" },
-  { id: "classic", label: "Classic", dot: "#e50914", kicker: "SHORTDRAMAS ORIGINAL" },
+  { id: "classic", label: "Classic", dot: "#00c3d4", kicker: "SHORTDRAMAS ORIGINAL" },
 ];
 
 export const THEME_IDS = THEMES.map((t) => t.id) as SiteTheme[];
