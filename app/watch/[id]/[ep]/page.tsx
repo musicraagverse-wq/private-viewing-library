@@ -42,9 +42,8 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
   // "hidden by your filter" card instead of the redirect.
   const hideDm = hideDailymotion();
   const dmHidden = hideDm && !!dm;
-  const progress = await getProgress(drama.id);
-  const resumeAt = progress && progress.episode === ep ? progress.position_seconds : 0;
-  const watchedEpisodes = await getWatchedEpisodes(drama.id);
+  const progressP = getProgress(drama.id).catch(() => null);
+  const watchedP = getWatchedEpisodes(drama.id).catch(() => [] as number[]);
 
   // Genres + tropes (same JSON columns the drama detail page reads),
   // canonicalized so the sidebar shows one clean label per concept.
@@ -109,6 +108,10 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
   } catch {
     related = [];
   }
+
+  const progress = await progressP;
+  const resumeAt = progress && progress.episode === ep ? progress.position_seconds : 0;
+  const watchedEpisodes = await watchedP;
 
   // Immersive watch view (see Chrome): full viewport height, no header —
   // the back arrow is overlaid on the video by WatchClient, like the reference.

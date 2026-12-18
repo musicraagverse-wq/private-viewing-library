@@ -26,7 +26,10 @@ export default function Rail({
   };
 
   return (
-    <section aria-label={title}>
+    <section
+      aria-label={title}
+      className="[content-visibility:auto] [contain-intrinsic-size:auto_340px]"
+    >
       <div className="mb-1 flex items-baseline justify-between">
         <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h2>
         <div className="flex items-center gap-2">

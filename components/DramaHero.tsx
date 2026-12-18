@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Poster } from "@/components/DramaCard";
@@ -85,11 +86,13 @@ export default function DramaHero({
       {/* Ambient backdrop: blurred poster */}
       {posterUrl && !backdropFailed && (
         <div className="absolute inset-0" aria-hidden="true">
-          <img
+          <Image
             src={posterUrl}
             alt=""
+            fill
+            sizes="100vw"
             onError={() => setBackdropFailed(true)}
-            className="nf-backdrop-img h-full w-full scale-110 object-cover blur-2xl brightness-[0.35] saturate-150"
+            className="nf-backdrop-img scale-110 object-cover blur-2xl brightness-[0.35] saturate-150"
           />
         </div>
       )}

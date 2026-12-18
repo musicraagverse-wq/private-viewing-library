@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { getArtists } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ type Filters = {
   photo?: string;
   sort?: string;
   min?: string;
+  page?: string;
 };
 
 function hrefWith(p: Filters): string {
@@ -40,14 +42,17 @@ function hrefWith(p: Filters): string {
   if (p.photo) sp.set("photo", p.photo);
   if (p.sort && p.sort !== "az") sp.set("sort", p.sort);
   if (p.min) sp.set("min", p.min);
+  if (p.page && p.page !== "1") sp.set("page", p.page);
   const s = sp.toString();
   return `/actors${s ? `?${s}` : ""}`;
 }
 
+const PAGE_SIZE = 60;
+
 export default async function ArtistsPage({
   searchParams,
 }: {
-  searchParams?: { q?: string; letter?: string; photo?: string; sort?: string; min?: string };
+  searchParams?: { q?: string; letter?: string; photo?: string; sort?: string; min?: string; page?: string };
 }) {
   const q = (searchParams?.q ?? "").trim();
   const letter = (searchParams?.letter ?? "").toUpperCase();
@@ -89,6 +94,15 @@ export default async function ArtistsPage({
         return a.actor.localeCompare(b.actor);
     }
   });
+
+  // Paginate the grid (thousands of actors — rendering all of them made
+  // this a ~7MB page).
+  const totalPages = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE));
+  const page = Math.min(
+    totalPages,
+    Math.max(1, parseInt(searchParams?.page ?? "1", 10) || 1)
+  );
+  const pageItems = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   const filtering = q !== "" || letter !== "" || photosOnly || sort !== "az" || minDramas > 0;
   const sortLabel = SORTS.find((s) => s.key === sort)?.label ?? "A–Z";
@@ -233,20 +247,24 @@ export default async function ArtistsPage({
           )}
         </p>
         {sorted.length > 0 ? (
+          <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-            {sorted.map((a) => (
+            {pageItems.map((a) => (
               <Link
                 key={a.nconst ?? a.actor}
                 href={`/actor/${encodeURIComponent(a.actor)}`}
                 className="card-hover overflow-hidden rounded-xl border border-border bg-surface"
               >
                 {a.photo_url ? (
-                  <img
-                    src={a.photo_url}
-                    alt={a.actor}
-                    loading="lazy"
-                    className="aspect-square w-full object-cover"
-                  />
+                  <span className="relative block aspect-square w-full">
+                    <Image
+                      src={a.photo_url}
+                      alt={a.actor}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 200px"
+                      className="object-cover"
+                    />
+                  </span>
                 ) : (
                   <span className="flex aspect-square w-full items-center justify-center bg-primary/15 text-4xl font-bold text-primary">
                     {initials(a.actor)}
@@ -264,6 +282,28 @@ export default async function ArtistsPage({
               </Link>
             ))}
           </div>
+          {totalPages > 1 && (
+            <nav
+              aria-label="Artists pages"
+              className="mt-8 flex flex-wrap items-center justify-center gap-2"
+            >
+              {page > 1 && (
+                <Link href={hrefWith({ ...base, page: String(page - 1) })} className={chipCls(false)}>
+                  ← Prev
+                </Link>
+              )}
+              <span className="text-sm text-muted">
+                Page {page.toLocaleString()} of {totalPages.toLocaleString()} ·{" "}
+                {sorted.length.toLocaleString()} artists
+              </span>
+              {page < totalPages && (
+                <Link href={hrefWith({ ...base, page: String(page + 1) })} className={chipCls(false)}>
+                  Next →
+                </Link>
+              )}
+            </nav>
+          )}
+          </>
         ) : (
           <p className="text-sm text-muted">No artists found.</p>
         )}

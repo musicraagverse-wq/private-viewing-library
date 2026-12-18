@@ -13,9 +13,11 @@ import { SavedListsProvider } from "@/components/SavedLists";
  */
 export default function Chrome({
   loggedIn,
+  initialSaved,
   children,
 }: {
   loggedIn: boolean;
+  initialSaved?: { favourite: string[]; watchlater: string[] } | null;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -23,7 +25,7 @@ export default function Chrome({
 
   if (immersive) {
     return (
-      <SavedListsProvider>
+      <SavedListsProvider initial={initialSaved}>
         {/* Hover-reveal nav drawer: the header is hidden while watching, so
             the same links live in a sidebar that slides in from the left
             edge on hover and away when the cursor leaves. */}
@@ -37,7 +39,7 @@ export default function Chrome({
     <>
       <SiteNav loggedIn={loggedIn} />
       <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
-        <SavedListsProvider>{children}</SavedListsProvider>
+        <SavedListsProvider initial={initialSaved}>{children}</SavedListsProvider>
       </main>
       <footer className="border-t border-border">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">

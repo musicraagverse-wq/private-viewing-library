@@ -58,12 +58,10 @@ export default async function DramaDetail({ params }: { params: { id: string } }
   const epCount = resolvable
     ? Object.keys(episodeIds).length
     : urls.length || drama.episode_count || 0;
-  const progress = await getProgress(drama.id);
-  const resumeEp = progress ? progress.episode : 1;
-  let watched: number[] = [];
-  try {
-    watched = await getWatchedEpisodes(drama.id);
-  } catch {}
+  // Personal + related data: fetch concurrently (related needs the
+  // canonical tags computed below, so it starts after tag parsing).
+  const progressP = getProgress(drama.id).catch(() => null);
+  const watchedP = getWatchedEpisodes(drama.id).catch(() => [] as number[]);
   const dm = dailymotionId(drama.alt_source);
   // Hide Dailymotion toggle: when on, a Dailymotion-only drama shows a
   // "hidden by your filter" note instead of the redirect button.
@@ -113,6 +111,9 @@ export default async function DramaDetail({ params }: { params: { id: string } }
       hideDm
     );
   } catch {}
+  const progress = await progressP;
+  const resumeEp = progress ? progress.episode : 1;
+  const watched = await watchedP;
 
   return (
     <div className="space-y-8">

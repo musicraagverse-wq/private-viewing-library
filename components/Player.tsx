@@ -37,6 +37,73 @@ type PipVideo = HTMLVideoElement & {
 };
 
 /**
+ * Current playback time, scoped to the tiny components that display it —
+ * the Player itself no longer re-renders on every timeupdate tick.
+ */
+function useVideoTime(videoRef: React.RefObject<HTMLVideoElement>) {
+  const [t, setT] = useState(0);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const update = () => setT(v.currentTime);
+    update();
+    v.addEventListener("timeupdate", update);
+    v.addEventListener("seeked", update);
+    v.addEventListener("play", update);
+    v.addEventListener("pause", update);
+    return () => {
+      v.removeEventListener("timeupdate", update);
+      v.removeEventListener("seeked", update);
+      v.removeEventListener("play", update);
+      v.removeEventListener("pause", update);
+    };
+  }, [videoRef]);
+  return t;
+}
+
+function Scrubber({
+  videoRef,
+  duration,
+  onBarClick,
+}: {
+  videoRef: React.RefObject<HTMLVideoElement>;
+  duration: number;
+  onBarClick: (e: React.MouseEvent<HTMLDivElement>) => void;
+}) {
+  const t = useVideoTime(videoRef);
+  const pct = duration > 0 ? Math.min(100, (t / duration) * 100) : 0;
+  return (
+    <div className="relative h-5 cursor-pointer" onClick={onBarClick}>
+      <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded bg-white/30">
+        <div
+          className="h-full rounded bg-primary transition-[width] duration-200 ease-linear"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div
+        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary transition-[left] duration-200 ease-linear"
+        style={{ left: `${pct}%` }}
+      />
+    </div>
+  );
+}
+
+function TimeLabel({
+  videoRef,
+  duration,
+}: {
+  videoRef: React.RefObject<HTMLVideoElement>;
+  duration: number;
+}) {
+  const t = useVideoTime(videoRef);
+  return (
+    <>
+      {fmt(t)} / {fmt(duration)}
+    </>
+  );
+}
+
+/**
  * EveryDrama-style player: bottom control bar (play, volume, scrubber,
  * time, fullscreen) in a vertical frame, plus the retained −10s/+10s
  * and prev/next episode buttons. On the watch page the bar spans the
@@ -86,7 +153,6 @@ export default function Player({
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [controls, setControls] = useState(true);
-  const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [muted, setMuted] = useState(() =>
     typeof window !== "undefined" ? localStorage.getItem("sd_muted") === "1" : false
@@ -180,11 +246,13 @@ export default function Player({
           drama_id: dramaId,
           episode,
           position_seconds: Math.floor(pos),
-          duration_seconds: duration > 0 ? Math.floor(duration) : undefined,
+          duration_seconds: videoRef.current?.duration
+            ? Math.floor(videoRef.current.duration)
+            : undefined,
         }),
       }).catch(() => {});
     },
-    [dramaId, episode, duration]
+    [dramaId, episode]
   );
 
   const pokeControls = useCallback(() => {
@@ -198,7 +266,6 @@ export default function Player({
     const video = videoRef.current;
     if (!video) return;
     resumeDone.current = false;
-    setProgress(0);
     setDuration(0);
     setPlaying(false);
     setStarted(false);
@@ -352,8 +419,6 @@ export default function Player({
     pokeControls();
   }
 
-  const pct = duration > 0 ? (progress / duration) * 100 : 0;
-
   return (
     <div
       ref={boxRef}
@@ -380,15 +445,13 @@ export default function Player({
           seek(e.clientX - rect.left < rect.width / 2 ? -10 : 10);
         }}
         onLoadedMetadata={(e) => {
+          setDuration(e.currentTarget.duration || 0);
           if (!resumeDone.current && resumeAt > 0) {
             resumeDone.current = true;
             e.currentTarget.currentTime = resumeAt;
           }
         }}
-        onTimeUpdate={(e) => {
-          setProgress(e.currentTarget.currentTime);
-          setDuration(e.currentTarget.duration || 0);
-        }}
+        onDurationChange={(e) => setDuration(e.currentTarget.duration || 0)}
         onPlay={() => {
           setPlaying(true);
           setStarted(true);
@@ -484,15 +547,7 @@ export default function Player({
         }`}
       >
         {/* scrubber */}
-        <div className="relative h-5 cursor-pointer" onClick={onBarClick}>
-          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded bg-white/30">
-            <div className="h-full rounded bg-primary" style={{ width: `${pct}%` }} />
-          </div>
-          <div
-            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary"
-            style={{ left: `${pct}%` }}
-          />
-        </div>
+        <Scrubber videoRef={videoRef} duration={duration} onBarClick={onBarClick} />
         {/* buttons row: play, ±10s, time; speed, volume, theater, PiP, fullscreen.
             Prev/next live on the floating chevrons; ±10s also via double-click. */}
         <div className="mt-0.5 flex items-center gap-1 text-white">
@@ -506,7 +561,7 @@ export default function Player({
             +10
           </button>
           <span className="ml-1 text-xs font-medium text-white/80">
-            {fmt(progress)} / {fmt(duration)}
+            <TimeLabel videoRef={videoRef} duration={duration} />
           </span>
           <span className="flex-1" />
           <button

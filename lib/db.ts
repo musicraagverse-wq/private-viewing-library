@@ -147,11 +147,13 @@ export async function getPlatforms(hideDm = false): Promise<{ platform: string; 
 }
 
 export async function getSources(): Promise<{ source: string; c: number }[]> {
+  return cached("sources", async (): Promise<{ source: string; c: number }[]> => {
   return (await sql`
     SELECT source, COUNT(*) AS c FROM dramas
     WHERE COALESCE(is_duplicate,0) = 0 AND source IS NOT NULL
     GROUP BY source ORDER BY c DESC
   `) as { source: string; c: number }[];
+  })();
 }
 
 export async function getContinueWatching(
@@ -223,17 +225,21 @@ export async function deleteProgress(dramaId: string): Promise<void> {
 }
 
 export async function getStats(): Promise<{ total: number; withVideos: number; withAlt: number }> {
+  return cached("stats", async (): Promise<{ total: number; withVideos: number; withAlt: number }> => {
   const nd = "COALESCE(is_duplicate,0) = 0";
-  const [t, v, a] = await Promise.all([
-    sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd}`, []),
-    sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd} AND has_videos = 1`, []),
-    sql.query(`SELECT COUNT(*) AS c FROM dramas WHERE ${nd} AND alt_source LIKE '%dailymotion:%'`, []),
-  ]);
+  const rows = await sql.query(
+    `SELECT COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE has_videos = 1) AS v,
+            COUNT(*) FILTER (WHERE alt_source LIKE '%dailymotion:%') AS a
+     FROM dramas WHERE ${nd}`,
+    []
+  );
   return {
-    total: Number(t[0].c),
-    withVideos: Number(v[0].c),
-    withAlt: Number(a[0].c),
+    total: Number(rows[0].total),
+    withVideos: Number(rows[0].v),
+    withAlt: Number(rows[0].a),
   };
+  })();
 }
 
 /**
@@ -307,6 +313,9 @@ async function browseByTag(
   perPage: number,
   hideDm = false
 ): Promise<{ dramas: DramaRow[]; total: number }> {
+  return cached(
+    `bytag:${label}|${fallbackHome}|${page}|${perPage}|${hideDm ? 1 : 0}`,
+    async (): Promise<{ dramas: DramaRow[]; total: number }> => {
   const offset = (page - 1) * perPage;
   const resolved = resolveTag(label, fallbackHome);
   // Dropped (junk) labels are not browsable.
@@ -333,6 +342,8 @@ async function browseByTag(
     ),
   ]);
   return { dramas: dramas as DramaRow[], total: Number(countRows[0].c) };
+    }
+  )();
 }
 
 export async function browseByGenre(genre: string, page: number, perPage: number, hideDm = false): Promise<{ dramas: DramaRow[]; total: number }> {
@@ -500,17 +511,43 @@ function parseCast(raw: string | null): { actor: string; character: string; ncon
 /** All actors aggregated from cast_data, with drama counts + headshots. */
 export async function getArtists(): Promise<ArtistEntry[]> {
   return cached("artists", async (): Promise<ArtistEntry[]> => {
-  const rows = (await sql`
-    SELECT cast_data FROM dramas
-    WHERE COALESCE(is_duplicate,0) = 0 AND cast_data IS NOT NULL AND cast_data != ''
-  `) as { cast_data: string | null }[];
+  // Aggregate in SQL (jsonb) instead of shipping every cast_data blob to
+  // the function. Falls back to the JS path if the SQL shape errors.
   const counts = new Map<string, { actor: string; count: number }>();
-  for (const r of rows) {
-    for (const c of parseCast(r.cast_data)) {
-      const key = c.nconst ?? `name:${c.actor}`;
-      const e = counts.get(key) ?? { actor: c.actor, count: 0 };
-      e.count++;
-      counts.set(key, e);
+  try {
+    const agg = (await sql.query(
+      `SELECT COALESCE(NULLIF(btrim(elem->>'nconst'), ''), 'name:' || btrim(elem->>'actor')) AS key,
+              btrim(elem->>'actor') AS actor,
+              COUNT(*)::int AS c
+       FROM dramas d,
+            LATERAL jsonb_array_elements(
+              CASE WHEN pg_input_is_valid(d.cast_data, 'jsonb') THEN d.cast_data::jsonb ELSE '[]'::jsonb END
+            ) AS elem
+       WHERE COALESCE(d.is_duplicate,0) = 0 AND d.cast_data IS NOT NULL AND d.cast_data != ''
+         AND elem->>'actor' IS NOT NULL AND btrim(elem->>'actor') != ''
+       GROUP BY 1, 2`,
+      []
+    )) as { key: string; actor: string; c: number }[];
+    for (const r of agg) {
+      const e = counts.get(r.key);
+      if (!e) counts.set(r.key, { actor: r.actor, count: r.c });
+      else {
+        e.count += r.c;
+        if (r.c > 0 && r.actor.length > e.actor.length) e.actor = r.actor;
+      }
+    }
+  } catch {
+    const rows = (await sql`
+      SELECT cast_data FROM dramas
+      WHERE COALESCE(is_duplicate,0) = 0 AND cast_data IS NOT NULL AND cast_data != ''
+    `) as { cast_data: string | null }[];
+    for (const r of rows) {
+      for (const c of parseCast(r.cast_data)) {
+        const key = c.nconst ?? `name:${c.actor}`;
+        const e = counts.get(key) ?? { actor: c.actor, count: 0 };
+        e.count++;
+        counts.set(key, e);
+      }
     }
   }
   const entries = Array.from(counts.entries());
@@ -551,14 +588,20 @@ export async function browseByArtist(
   perPage: number,
   hideDm = false
 ): Promise<{ dramas: DramaRow[]; total: number }> {
+  return cached(
+    `byartist:${actor.toLowerCase()}|${page}|${perPage}|${hideDm ? 1 : 0}`,
+    async (): Promise<{ dramas: DramaRow[]; total: number }> => {
   // NOTE: never SELECT * here — the full row is ~16MB across all matches,
   // which blows Next.js's 2MB fetch-cache limit and 500s the page.
+  // Prefilter by name substring (trigram-indexed) so only candidate rows
+  // cross the wire; the exact case-insensitive match stays in JS.
   const dmFilter = hideDm ? `AND (alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR has_videos = 1)` : "";
+  const likeName = `%${actor.replace(/[%_\\]/g, "\\$&")}%`;
   const rows = (await sql.query(
     `SELECT id, title, poster_url, episode_count, platform, has_videos,
            alt_source, scraped_at, cast_data FROM dramas
-    WHERE COALESCE(is_duplicate,0) = 0 AND cast_data IS NOT NULL AND cast_data != '' ${dmFilter}`,
-    []
+    WHERE COALESCE(is_duplicate,0) = 0 AND cast_data IS NOT NULL AND cast_data != '' AND cast_data ILIKE $1 ${dmFilter}`,
+    [likeName]
   )) as (DramaRow & { scraped_at: string | Date | null; cast_data: string })[];
   const want = actor.toLowerCase();
   const matched = rows.filter((d) =>
@@ -571,6 +614,8 @@ export async function browseByArtist(
   const total = matched.length;
   const offset = (page - 1) * perPage;
   return { dramas: matched.slice(offset, offset + perPage), total };
+    }
+  )();
 }
 
 export interface TopImdbEntry {

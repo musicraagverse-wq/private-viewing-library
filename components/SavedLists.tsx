@@ -18,13 +18,25 @@ const Ctx = createContext<SavedCtx>({
   toggle: () => {},
 });
 
-export function SavedListsProvider({ children }: { children: React.ReactNode }) {
-  const [favourites, setFavourites] = useState<Set<string>>(new Set());
-  const [watchlater, setWatchlater] = useState<Set<string>>(new Set());
-  const [loaded, setLoaded] = useState(false);
+export function SavedListsProvider({
+  children,
+  initial,
+}: {
+  children: React.ReactNode;
+  /** Server-embedded saved ids — skips the mount fetch entirely. */
+  initial?: { favourite: string[]; watchlater: string[] } | null;
+}) {
+  const [favourites, setFavourites] = useState<Set<string>>(
+    () => new Set(initial?.favourite ?? [])
+  );
+  const [watchlater, setWatchlater] = useState<Set<string>>(
+    () => new Set(initial?.watchlater ?? [])
+  );
+  const [loaded, setLoaded] = useState(!!initial);
   const inFlight = useRef<Set<string>>(new Set());
 
   useEffect(() => {
+    if (initial) return;
     fetch("/api/lists")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -35,7 +47,7 @@ export function SavedListsProvider({ children }: { children: React.ReactNode }) 
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
-  }, []);
+  }, [initial]);
 
   const toggle = useCallback((dramaId: string, list: ListType) => {
     const key = `${list}:${dramaId}`;

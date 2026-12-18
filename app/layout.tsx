@@ -4,6 +4,10 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Chrome from "@/components/Chrome";
 import { COOKIE_NAME, verifySessionToken } from "@/lib/auth";
+import { getSavedIds } from "@/lib/db";
+
+// Colocate functions with the Neon database (us-east-2).
+export const preferredRegion = "iad1";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -33,6 +37,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const token = cookies().get(COOKIE_NAME)?.value;
   const loggedIn = await verifySessionToken(token, process.env.LIBRARY_PASSWORD);
   const theme = cookies().get("sd_theme")?.value === "netflix" ? "netflix" : "classic";
+  // Server-embed saved-list ids so hearts/bookmarks are correct on first
+  // paint (no client fetch waterfall on every page).
+  let initialSaved: { favourite: string[]; watchlater: string[] } | null = null;
+  if (loggedIn) {
+    try {
+      initialSaved = await getSavedIds();
+    } catch {}
+  }
 
   return (
     <html lang="en" className={inter.variable} data-theme={theme} suppressHydrationWarning>
@@ -48,7 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
-        <Chrome loggedIn={loggedIn}>{children}</Chrome>
+        <Chrome loggedIn={loggedIn} initialSaved={initialSaved}>{children}</Chrome>
       </body>
     </html>
   );

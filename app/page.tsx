@@ -5,8 +5,7 @@ import { MOODS } from "@/lib/moods";
 import DramaCard from "@/components/DramaCard";
 import Pagination from "@/components/Pagination";
 import ContinueWatching from "@/components/ContinueWatching";
-import TasteQuiz from "@/components/TasteQuiz";
-import ForYou from "@/components/ForYou";
+import dynamicImport from "next/dynamic";
 import SortSelect from "@/components/SortSelect";
 import EpRangeSelect from "@/components/EpRangeSelect";
 import Hero from "@/components/Hero";
@@ -17,6 +16,11 @@ import { genreIcon, tropeIcon } from "@/lib/tag-icons";
 import { CANONICAL_GENRES, CANONICAL_TROPES } from "@/lib/tag-mapping";
 
 export const dynamic = "force-dynamic";
+
+// Personalized, below-the-fold widgets: load their JS lazily so the home
+// page's initial bundle and hydration stay lean.
+const TasteQuiz = dynamicImport(() => import("@/components/TasteQuiz"));
+const ForYou = dynamicImport(() => import("@/components/ForYou"));
 
 const PER_PAGE = 24;
 

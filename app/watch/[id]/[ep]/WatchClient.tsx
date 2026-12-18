@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Player from "@/components/Player";
 import StreamErrorCard from "@/components/StreamErrorCard";
 import { isResolvableSource } from "@/lib/stream";
-import { useResolvedStream } from "@/lib/use-resolved-stream";
+import { prefetchStream, useResolvedStream } from "@/lib/use-resolved-stream";
 import { Poster } from "@/components/DramaCard";
 import PlatformMark from "@/components/PlatformMark";
 
@@ -99,6 +99,18 @@ export default function WatchClient({
       router.push(`/watch/${encodeURIComponent(dramaId)}/${episode + 1}`);
     }
   }, [router, dramaId, episode, totalEps, isLastEp, autoplay]);
+
+  // While this episode plays, warm the next one: its page (RSC prefetch)
+  // and, for resolvable rows, its fresh stream URL — so auto-advance and
+  // episode clicks start instantly.
+  useEffect(() => {
+    if (isLastEp || totalEps <= 0) return;
+    const t = setTimeout(() => {
+      router.prefetch(`/watch/${encodeURIComponent(dramaId)}/${episode + 1}`);
+      if (resolvable) prefetchStream(dramaId, episode + 1);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [router, dramaId, episode, totalEps, isLastEp, resolvable]);
 
   const onNavigate = useCallback((ep: number) => {
     setShowUpNext(false);
