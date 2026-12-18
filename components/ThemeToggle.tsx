@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { currentTheme, setTheme, THEME_EVENT, type SiteTheme } from "@/lib/theme";
 
-/** Classic / Netflix theme switch for the site chrome. */
+const ORDER: SiteTheme[] = ["classic", "netflix", "max"];
+const LABELS: Record<SiteTheme, string> = {
+  classic: "Classic",
+  netflix: "Netflix",
+  max: "Max",
+};
+
+/** Classic / Netflix / Max theme switch for the site chrome (cycles). */
 export default function ThemeToggle() {
   const router = useRouter();
   const [theme, setLocal] = useState<SiteTheme>("classic");
@@ -16,8 +23,9 @@ export default function ThemeToggle() {
     return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
 
+  const next = ORDER[(ORDER.indexOf(theme) + 1) % ORDER.length];
   const flip = () => {
-    setTheme(theme === "netflix" ? "classic" : "netflix");
+    setTheme(next);
     // Server renders only the active theme branch — refresh to swap it.
     router.refresh();
   };
@@ -26,12 +34,12 @@ export default function ThemeToggle() {
     <button
       type="button"
       onClick={flip}
-      aria-pressed={theme === "netflix"}
-      title={theme === "netflix" ? "Switch to Classic design" : "Switch to Netflix design"}
+      aria-pressed={theme !== "classic"}
+      title={`Theme: ${LABELS[theme]} — switch to ${LABELS[next]}`}
       className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted transition-colors hover:text-text"
     >
-      <span aria-hidden="true">{theme === "netflix" ? "▦" : "▤"}</span>
-      <span className="hidden sm:inline">{theme === "netflix" ? "Netflix" : "Classic"}</span>
+      <span aria-hidden="true">{theme === "max" ? "▶" : theme === "netflix" ? "▦" : "▤"}</span>
+      <span className="hidden sm:inline">{LABELS[theme]}</span>
     </button>
   );
 }

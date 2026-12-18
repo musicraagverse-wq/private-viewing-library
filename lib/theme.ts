@@ -1,4 +1,4 @@
-export type SiteTheme = "classic" | "netflix";
+export type SiteTheme = "classic" | "netflix" | "max";
 
 export const THEME_STORAGE_KEY = "sd_theme";
 export const THEME_COOKIE = "sd_theme";
@@ -6,9 +6,8 @@ export const THEME_EVENT = "sd-theme";
 
 export function currentTheme(): SiteTheme {
   if (typeof document === "undefined") return "classic";
-  return document.documentElement.dataset.theme === "netflix"
-    ? "netflix"
-    : "classic";
+  const t = document.documentElement.dataset.theme;
+  return t === "netflix" || t === "max" ? t : "classic";
 }
 
 /**

@@ -31,6 +31,8 @@ export interface CardDrama {
 export interface NetflixHomeData {
   heroes: DramaRow[];
   continueWatching: ContinueItem[];
+  dailyPicks: DramaRow[];
+  dailyLabel: string;
   trending: DramaRow[];
   top10: CardDrama[];
   freshArrivals: DramaRow[];
@@ -120,7 +122,7 @@ function NfCard({
       onFocus={() => prefetchDetail(drama.id)}
     >
       <div
-        className="relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md transition duration-300 group-hover:z-20 group-hover:scale-[1.12] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)] group-focus-within:z-20 group-focus-within:scale-[1.12]"
+        className="nf-card relative aspect-[3/4] cursor-pointer overflow-hidden rounded-md transition duration-300 group-hover:z-20 group-hover:scale-[1.12] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)] group-focus-within:z-20 group-focus-within:scale-[1.12]"
         onClick={() => onOpen(drama.id)}
       >
         <Poster
@@ -130,14 +132,14 @@ function NfCard({
           sizes="(max-width: 640px) 144px, 176px"
         />
         {drama.has_videos ? (
-          <span className="absolute left-1.5 top-1.5 rounded bg-[#e50914] px-1.5 py-0.5 text-[10px] font-bold text-white">
+          <span className="absolute left-1.5 top-1.5 rounded bg-[var(--nf-accent)] px-1.5 py-0.5 text-[10px] font-bold text-white">
             ▶ Free
           </span>
         ) : null}
         {progress != null && (
           <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
             <span
-              className="block h-full bg-[#e50914]"
+              className="block h-full bg-[var(--nf-accent)]"
               style={{ width: `${Math.min(100, Math.max(2, progress))}%` }}
             />
           </span>
@@ -177,7 +179,7 @@ function NfCard({
           </p>
           <p className="mt-0.5 truncate text-[11px] text-white/60">{genreLine(drama)}</p>
           {resumeEp != null && (
-            <p className="mt-0.5 text-[11px] font-semibold text-[#46d369]">Resume Ep {resumeEp}</p>
+            <p className="mt-0.5 text-[11px] font-semibold text-[var(--nf-match)]">Resume Ep {resumeEp}</p>
           )}
         </div>
       </div>
@@ -187,10 +189,12 @@ function NfCard({
 
 function NfRow({
   title,
+  subtitle,
   href,
   children,
 }: {
   title: string;
+  subtitle?: string;
   href?: string;
   children: React.ReactNode;
 }) {
@@ -203,16 +207,23 @@ function NfRow({
     <section
       className="relative mt-8 [content-visibility:auto] [contain-intrinsic-size:auto_320px]"
     >
-      <h2 className="group/title mb-1 px-[4%] text-lg font-bold text-white sm:text-xl">
+      <h2 className="nf-row-title group/title mb-1 px-[4%] text-lg font-bold text-white sm:text-xl">
         {href ? (
           <Link href={href} className="hover:text-white/80">
             {title}
-            <span className="ml-2 align-middle text-[11px] font-semibold text-[#54b9c5] opacity-0 transition group-hover/title:opacity-100">
+            <span className="ml-2 align-middle text-[11px] font-semibold text-[var(--nf-link)] opacity-0 transition group-hover/title:opacity-100">
               Explore All ›
             </span>
           </Link>
         ) : (
-          title
+          <>
+            {title}
+            {subtitle && (
+              <span className="ml-3 align-middle text-xs font-semibold text-white/50">
+                {subtitle}
+              </span>
+            )}
+          </>
         )}
       </h2>
       <div className="group/row relative">
@@ -297,7 +308,7 @@ function DetailModal({
       aria-modal="true"
       aria-label={detail?.title ?? "Drama details"}
     >
-      <div className="mx-auto my-8 w-[min(860px,94vw)] overflow-hidden rounded-lg bg-[#181818] shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
+      <div className="nf-modal mx-auto my-8 w-[min(860px,94vw)] overflow-hidden rounded-lg bg-[var(--nf-surface)] shadow-[0_20px_60px_rgba(0,0,0,0.9)]">
         <div className="relative h-[340px] sm:h-[420px]">
           {detail?.poster_url ? (
             <Image
@@ -310,12 +321,12 @@ function DetailModal({
           ) : (
             <div className="h-full w-full bg-[#262626]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#181818] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--nf-surface)] via-transparent to-transparent" />
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#181818] text-white hover:bg-[#262626]"
+            className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--nf-surface)] text-white hover:bg-[#262626]"
           >
             ✕
           </button>
@@ -352,7 +363,7 @@ function DetailModal({
             <>
               <p className="text-sm text-white/85">
                 {rating != null && (
-                  <span className="mr-3 font-bold text-[#46d369]">
+                  <span className="mr-3 font-bold text-[var(--nf-match)]">
                     {Math.round(rating * 10)}% Match
                   </span>
                 )}
@@ -399,7 +410,7 @@ function DetailModal({
                       <span className="block truncate text-sm font-semibold text-white">
                         Episode {n}
                         {resumeEp === n && (
-                          <span className="ml-2 text-xs font-bold text-[#46d369]">Resume</span>
+                          <span className="ml-2 text-xs font-bold text-[var(--nf-match)]">Resume</span>
                         )}
                       </span>
                       <span className="block truncate text-[13px] text-white/50">{detail.title}</span>
@@ -409,7 +420,7 @@ function DetailModal({
                 {epCount > 10 && (
                   <Link
                     href={`/drama/${encodeURIComponent(dramaId)}`}
-                    className="mt-3 inline-block text-sm font-semibold text-[#54b9c5] hover:underline"
+                    className="mt-3 inline-block text-sm font-semibold text-[var(--nf-link)] hover:underline"
                   >
                     See all {epCount} episodes →
                   </Link>
@@ -481,7 +492,7 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
         : undefined;
 
   return (
-    <div className="relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[#141414] pb-16 text-white">
+    <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
       {hero && (
         <header className="relative h-[68svh] min-h-[480px] overflow-hidden sm:h-[92vh] sm:min-h-[540px]">
           {data.heroes.map((h, i) =>
@@ -499,17 +510,17 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
               />
             ) : null
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#141414]/95 via-[#141414]/55 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#141414] via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[var(--nf-bg)]/95 via-[var(--nf-bg)]/55 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[var(--nf-bg)] via-transparent to-transparent" />
           <div className="absolute bottom-[20%] left-[4%] z-10 max-w-xl">
-            <p className="mb-2 text-[13px] font-extrabold tracking-[3px] text-[#e50914]">
+            <p className="mb-2 text-[13px] font-extrabold tracking-[3px] text-[var(--nf-accent)]">
               SHORTDRAMAS ORIGINAL
             </p>
             <h1 className="text-4xl font-black leading-[1.05] drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] sm:text-5xl">
               {hero.title}
             </h1>
             <p className="mt-3 text-[15px] text-white/90">
-              <span className="mr-3 font-bold text-[#46d369]">{hero.episode_count} Episodes</span>
+              <span className="mr-3 font-bold text-[var(--nf-match)]">{hero.episode_count} Episodes</span>
               {hero.platform && <span className="mr-3">{formatPlatform(hero.platform)}</span>}
               <span>{genreLine(hero)}</span>
             </p>
@@ -558,6 +569,14 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
           </NfRow>
         )}
 
+        {data.dailyPicks.length > 0 && (
+          <NfRow title="Today's Picks" subtitle={data.dailyLabel}>
+            {data.dailyPicks.map((d) => (
+              <NfCard key={d.id} drama={d} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
         {data.trending.length > 0 && (
           <NfRow title="Trending Now" href="/explore">
             {data.trending.map((d) => (
@@ -574,7 +593,7 @@ export default function NetflixHome({ data }: { data: NetflixHomeData }) {
                   aria-hidden="true"
                   className={`z-0 font-black leading-[0.78] text-transparent ${
                     i === 9 ? "-mr-7 tracking-tighter" : "-mr-4"
-                  } text-[clamp(110px,16vw,190px)] [text-shadow:0_0_2px_#595959,0_0_2px_#595959,0_0_2px_#595959,0_0_2px_#595959] [-webkit-text-stroke:3px_#595959]`}
+                  } text-[clamp(110px,16vw,190px)] [text-shadow:0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10),0_0_2px_var(--nf-top10)] [-webkit-text-stroke:3px_var(--nf-top10)]`}
                 >
                   {i + 1}
                 </span>

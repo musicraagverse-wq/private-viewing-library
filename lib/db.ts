@@ -766,6 +766,33 @@ export async function getFeaturedDrama(slot = 0): Promise<DramaRow | null> {
 }
 
 /** Trending: most-saved dramas (real popularity signal), newest saves first on ties. */
+/**
+ * Today's Picks: a date-seeded selection from the top-rated playable pool.
+ * Changes every IST day; stable within the day (cache key carries the date).
+ */
+export async function getDailyPicks(limit = 14, hideDm = false): Promise<DramaRow[]> {
+  const { istDayNumber, dailyShuffle } = await import("./daily");
+  const day = istDayNumber();
+  return cached(`dailypicks:${day}:${limit}:${hideDm ? 1 : 0}`, async (): Promise<DramaRow[]> => {
+  try {
+    const pool = (await sql`
+      SELECT ${sql.unsafe(CARD_COLS)} FROM dramas
+      WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1
+        AND poster_url IS NOT NULL AND poster_url != ''
+        AND imdb_wr IS NOT NULL
+      ORDER BY imdb_wr DESC
+      LIMIT 240
+    `) as DramaRow[];
+    const filtered = hideDm
+      ? pool.filter((d) => !(d.alt_source ?? "").includes("dailymotion:") || d.has_videos === 1)
+      : pool;
+    return dailyShuffle(filtered, 7).slice(0, limit);
+  } catch {
+    return [];
+  }
+  })();
+}
+
 export async function getTrending(limit = 12, hideDm = false): Promise<DramaRow[]> {
   return cached(`trending:${limit}:${hideDm ? 1 : 0}`, async (): Promise<DramaRow[]> => {
   try {

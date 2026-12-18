@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { browseDramas, countDramas, getPlatforms, getContinueWatching, getGenres, getTropes, getTopImdb, getFeaturedDrama, getTrending, getFreshArrivals, getHiddenGems, getDailyPicks, browseByGenre, hideDailymotion, COLLECTIONS } from "@/lib/db";
+import { dailyShuffle, istDayNumber, istTodayLabel } from "@/lib/daily";
 import { MOODS } from "@/lib/moods";
 import DramaCard from "@/components/DramaCard";
 import Pagination from "@/components/Pagination";
@@ -24,9 +25,9 @@ const ForYou = dynamicImport(() => import("@/components/ForYou"));
 
 const PER_PAGE = 24;
 
-/** 4-hour rotation slot — homepage picks reshuffle every 4 hours. */
+/** Daily rotation slot — heroes and picks refresh every IST day. */
 function rotationSlot() {
-  return Math.floor(Date.now() / (4 * 3600 * 1000));
+  return istDayNumber() % 10;
 }
 
 function href(params: Record<string, string | undefined>, overrides: Record<string, string | undefined> = {}) {
@@ -53,7 +54,8 @@ export default async function Home({
     ? (searchParams.ep as "short" | "medium" | "long")
     : "";
   const hideDm = hideDailymotion();
-  const isNetflix = cookies().get("sd_theme")?.value === "netflix";
+  const themeCookie = cookies().get("sd_theme")?.value;
+  const isStreamTheme = themeCookie === "netflix" || themeCookie === "max";
 
   let dramas: Awaited<ReturnType<typeof browseDramas>> = [];
   let total = 0;
@@ -66,6 +68,7 @@ export default async function Home({
   let tropes: Awaited<ReturnType<typeof getTropes>> = [];
   let featured: Awaited<ReturnType<typeof getFeaturedDrama>> = null;
   let hiddenGems: Awaited<ReturnType<typeof getHiddenGems>> = [];
+  let dailyPicks: Awaited<ReturnType<typeof getDailyPicks>> = [];
   let netflixData: NetflixHomeData | null = null;
   let dbError = false;
 
@@ -81,26 +84,30 @@ export default async function Home({
     ]);
     if (!q && !platform && page === 1) {
       // Independent sections — one failing query must not kill the others.
-      const [cw, tr, ft, hg] = await Promise.allSettled([
+      const [cw, tr, ft, hg, dp] = await Promise.allSettled([
         getContinueWatching(10, hideDm),
         getTrending(12, hideDm),
         getFeaturedDrama(rotationSlot()),
         getHiddenGems(12, hideDm),
+        getDailyPicks(14, hideDm),
       ]);
       continueWatching = cw.status === "fulfilled" ? cw.value : [];
       trending = tr.status === "fulfilled" ? tr.value : [];
       featured = ft.status === "fulfilled" ? ft.value : null;
       hiddenGems = hg.status === "fulfilled" ? hg.value : [];
+      dailyPicks = dp.status === "fulfilled" ? dp.value : [];
 
       // Netflix-theme home data (only fetched in that theme): rotating
       // heroes + top genre rows.
-      if (isNetflix) {
+      if (isStreamTheme) {
         const slot = rotationSlot();
+        // Genre rows rotate daily too: 5 of the top 10 genres, date-seeded.
+        const todaysGenres = dailyShuffle(genres.slice(0, 10), 11).slice(0, 5);
         const [h2, h3, genreRowResults] = await Promise.allSettled([
           getFeaturedDrama(slot + 1),
           getFeaturedDrama(slot + 2),
           Promise.all(
-            genres.slice(0, 5).map(async (g) => ({
+            todaysGenres.map(async (g) => ({
               genre: g.genre,
               dramas: (await browseByGenre(g.genre, 1, 14, hideDm)).dramas,
             }))
@@ -114,6 +121,8 @@ export default async function Home({
         netflixData = {
           heroes,
           continueWatching,
+          dailyPicks,
+          dailyLabel: istTodayLabel(),
           trending,
           top10: topImdb.slice(0, 10),
           freshArrivals,
@@ -141,7 +150,7 @@ export default async function Home({
       )}
 
       {isHome ? (
-        isNetflix ? (
+        isStreamTheme ? (
           netflixData ? (
             <NetflixHome data={netflixData} />
           ) : (
@@ -156,6 +165,15 @@ export default async function Home({
 
           {/* Continue Watching */}
           {continueWatching.length > 0 && <ContinueWatching items={continueWatching} />}
+
+          {/* Today's Picks — refreshes every day */}
+          {dailyPicks.length > 0 && (
+            <Rail title="Today's Picks" subtitle={istTodayLabel()}>
+              {dailyPicks.map((d) => (
+                <DramaCard key={d.id} drama={d} fixedWidth />
+              ))}
+            </Rail>
+          )}
 
           {/* Taste quiz — cold-start personalization */}
           <TasteQuiz tropes={tropes} />

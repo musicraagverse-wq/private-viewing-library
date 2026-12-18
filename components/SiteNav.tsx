@@ -327,8 +327,8 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   const [overBillboard, setOverBillboard] = useState(false);
   useEffect(() => {
     const update = () => {
-      const nf =
-        document.documentElement.dataset.theme === "netflix" && pathname === "/";
+      const t = document.documentElement.dataset.theme;
+      const nf = (t === "netflix" || t === "max") && pathname === "/";
       setOverBillboard(nf && window.scrollY < 40);
     };
     update();
@@ -367,8 +367,9 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
     >
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label="Short Drama home">
-          <img src="/logo.svg" alt="" className="h-8 w-8 rounded-lg" />
-          <span className="hidden sm:inline">
+          <img src="/logo.svg" alt="" className="brand-default-only h-8 w-8 rounded-lg" />
+          <img src="/logo-max.svg" alt="" className="brand-max-only h-8 w-8 rounded-lg" />
+          <span className="brand-word hidden sm:inline">
             <span className="text-primary">Short</span>
             <span className="text-text">Drama</span>
           </span>

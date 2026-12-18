@@ -46,8 +46,9 @@ export default function Chrome({
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <p className="flex items-center gap-2 text-base font-extrabold tracking-tight">
-                <img src="/logo.svg" alt="" className="h-6 w-6 rounded-md" />
-                <span><span className="text-primary">Short</span><span className="text-text">Drama</span></span>
+                <img src="/logo.svg" alt="" className="brand-default-only h-6 w-6 rounded-md" />
+                <img src="/logo-max.svg" alt="" className="brand-max-only h-6 w-6 rounded-md" />
+                <span className="brand-word"><span className="text-primary">Short</span><span className="text-text">Drama</span></span>
               </p>
               <p className="mt-2 max-w-xs text-xs leading-relaxed text-muted">
                 Your personal collection of short dramas — discover, track, and watch the stories you love.
