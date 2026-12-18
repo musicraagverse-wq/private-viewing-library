@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useContext, createContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, createContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -31,6 +31,7 @@ export interface CardDrama {
   alt_source: string | null;
   genres?: string | null;
   has_subtitles?: number | null;
+  imdb_wr?: number | null;
 }
 
 /** Active stream theme, for per-theme card badges/labels. */
@@ -223,7 +224,7 @@ function NfRow({
   title: string;
   subtitle?: string;
   href?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => {
@@ -640,8 +641,34 @@ export default function NetflixHome({
   data: NetflixHomeData;
   theme?: SiteTheme;
 }) {
-  if (theme === "disney") return <DisneyHomeView data={data} />;
-  return <StreamHomeView data={data} theme={theme} />;
+  switch (theme) {
+    case "disney":
+      return <DisneyHomeView data={data} />;
+    case "youtube":
+      return <YouTubeHomeView data={data} />;
+    case "prime":
+      return <PrimeHomeView data={data} />;
+    case "apple":
+      return <AppleHomeView data={data} />;
+    case "max":
+      return <MaxHomeView data={data} />;
+    case "hulu":
+      return <HuluHomeView data={data} />;
+    case "crunchyroll":
+      return <CrunchyHomeView data={data} />;
+    case "peacock":
+      return <PeacockHomeView data={data} />;
+    case "paramount":
+      return <ParamountHomeView data={data} />;
+    case "viki":
+      return <VikiHomeView data={data} />;
+    case "hotstar":
+    case "zee5":
+    case "sonyliv":
+      return <IndianAppHomeView data={data} theme={theme} />;
+    default:
+      return <StreamHomeView data={data} theme={theme} />;
+  }
 }
 
 function StreamHomeView({
@@ -680,57 +707,12 @@ function StreamHomeView({
         ? (c.episode / c.episode_count) * 100
         : undefined;
 
-  const cwTitle = theme === "apple" ? "Up Next" : theme === "hulu" ? "Keep Watching" : "Continue Watching";
-  const gridDramas = useMemo(() => {
-    const seen = new Set<string>();
-    const out: DramaRow[] = [];
-    for (const d of [...data.trending, ...data.dailyPicks, ...data.freshArrivals, ...data.hiddenGems]) {
-      if (!seen.has(d.id)) {
-        seen.add(d.id);
-        out.push(d);
-      }
-    }
-    return out.slice(0, 24);
-  }, [data.trending, data.dailyPicks, data.freshArrivals, data.hiddenGems]);
+  const cwTitle = "Continue Watching";
 
   return (
     <NfThemeCtx.Provider value={theme}>
     <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
-      {theme === "youtube" ? (
-        /* YouTube style: chip filter bar + rows, no billboard. */
-        <div className="px-[4%] pt-[104px]">
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-            <Link
-              href="/browse"
-              className="shrink-0 rounded-lg bg-white px-3.5 py-1.5 text-[13px] font-semibold text-black"
-            >
-              All
-            </Link>
-            {data.genreRows.map((row) => (
-              <Link
-                key={row.genre}
-                href={`/genre/${encodeURIComponent(row.genre)}`}
-                className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
-              >
-                {row.genre}
-              </Link>
-            ))}
-            <Link
-              href="/new"
-              className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
-            >
-              New
-            </Link>
-            <Link
-              href="/top-imdb"
-              className="shrink-0 rounded-lg bg-white/10 px-3.5 py-1.5 text-[13px] font-semibold text-white transition hover:bg-white/20"
-            >
-              Top Rated
-            </Link>
-          </div>
-        </div>
-      ) : (
-        hero && (
+      {hero && (
         <header className="relative h-[68svh] min-h-[480px] overflow-hidden sm:h-[92vh] sm:min-h-[540px]">
           {data.heroes.map((h, i) =>
             h.poster_url ? (
@@ -796,32 +778,9 @@ function StreamHomeView({
             HD
           </span>
         </header>
-        )
-      )}
-
-      <main className={`relative z-10 ${theme === "youtube" ? "mt-6" : "-mt-28"}`}>
-        {theme === "disney" && data.genreRows.length > 0 && (
-          /* Disney+ style: genre tiles under the billboard. */
-          <div className="mb-2 grid grid-cols-2 gap-3 px-[4%] pt-10 sm:grid-cols-4">
-            {data.genreRows.slice(0, 4).map((row, i) => (
-              <Link
-                key={row.genre}
-                href={`/genre/${encodeURIComponent(row.genre)}`}
-                className="rounded-xl border border-[var(--nf-accent)]/30 px-4 py-5 text-center text-sm font-extrabold uppercase tracking-wider text-white transition hover:scale-[1.03] hover:border-[var(--nf-accent)]"
-                style={{
-                  background: [
-                    "linear-gradient(135deg,#123a7a,#0c1226)",
-                    "linear-gradient(135deg,#3a2a7a,#14102e)",
-                    "linear-gradient(135deg,#7a2a3a,#2e1016)",
-                    "linear-gradient(135deg,#2a7a5e,#0e2e22)",
-                  ][i % 4],
-                }}
-              >
-                {row.genre}
-              </Link>
-            ))}
-          </div>
         )}
+
+      <main className="relative z-10 -mt-28">
         {data.continueWatching.length > 0 && (
           <NfRow title={cwTitle}>
             {data.continueWatching.map((c) => (
@@ -836,45 +795,9 @@ function StreamHomeView({
           </NfRow>
         )}
 
-        {theme === "youtube" && gridDramas.length > 0 && (
-          /* YouTube style: recommended grid instead of a billboard. */
-          <section className="nf-row relative mt-8 px-[4%]">
-            <h2 className="nf-row-title mb-3 text-lg font-bold text-white sm:text-xl">Recommended</h2>
-            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-              {gridDramas.map((d) => (
-                <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} fluid />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {data.myList.length > 0 && (
-          <NfRow title="My List" href="/favourites">
-            {data.myList.map((d) => (
-              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
-            ))}
-          </NfRow>
-        )}
-
-        {data.dailyPicks.length > 0 && (
-          <NfRow title="Today's Picks" subtitle={data.dailyLabel}>
-            {data.dailyPicks.map((d) => (
-              <NfCard key={d.id} drama={d} onOpen={open} />
-            ))}
-          </NfRow>
-        )}
-
         {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
           <NfRow title={`Because you watched “${data.becauseYouWatched.sourceTitle}”`}>
             {data.becauseYouWatched.dramas.map((d) => (
-              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
-            ))}
-          </NfRow>
-        )}
-
-        {theme === "viki" && data.subtitled && data.subtitled.length > 0 && (
-          <NfRow title="Subtitled Dramas" href="/subtitles">
-            {data.subtitled.map((d) => (
               <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
             ))}
           </NfRow>
@@ -888,7 +811,7 @@ function StreamHomeView({
           </NfRow>
         )}
 
-        {theme !== "youtube" && data.top10.length > 0 && (
+        {data.top10.length > 0 && (
           <NfRow title="Top 10 Series Today" href="/top-imdb">
             {data.top10.slice(0, 10).map((d, i) => (
               <div key={d.id} className="flex shrink-0 items-end">
@@ -908,10 +831,26 @@ function StreamHomeView({
           </NfRow>
         )}
 
+        {data.myList.length > 0 && (
+          <NfRow title="My List" href="/favourites">
+            {data.myList.map((d) => (
+              <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
         {data.freshArrivals.length > 0 && (
-          <NfRow title="New Arrivals" href="/new">
+          <NfRow title="New Releases" href="/new">
             {data.freshArrivals.map((d) => (
               <NfCard key={d.id} drama={d} resumeEp={resumeMap.get(d.id)?.episode} onOpen={open} />
+            ))}
+          </NfRow>
+        )}
+
+        {data.dailyPicks.length > 0 && (
+          <NfRow title="Today's Picks" subtitle={data.dailyLabel}>
+            {data.dailyPicks.map((d) => (
+              <NfCard key={d.id} drama={d} onOpen={open} />
             ))}
           </NfRow>
         )}
@@ -1036,7 +975,7 @@ function DisneyRow({
 }: {
   title: string;
   href?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const scroll = (dir: 1 | -1) => {
@@ -1280,5 +1219,1083 @@ function DisneyHomeView({ data }: { data: NetflixHomeData }) {
         />
       )}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Replica framework — shared pieces for per-app homepage replicas.    */
+/* Every replica keeps ShortDrama's specials: Continue Watching with   */
+/* exact resume, Because You Watched, My List, Today's Picks (daily   */
+/* rotation), hero autoplay preview, detail modal, progress bars.      */
+/* ------------------------------------------------------------------ */
+
+function useHomeState(data: NetflixHomeData) {
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [previewActive, setPreviewActive] = useState(false);
+  const resumeMap = useMemo(() => {
+    const m = new Map<string, ContinueItem>();
+    for (const c of data.continueWatching) m.set(c.id, c);
+    return m;
+  }, [data.continueWatching]);
+  useEffect(() => {
+    if (data.heroes.length < 2 || openId || previewActive) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => {
+      if (!document.hidden) setHeroIdx((i) => (i + 1) % data.heroes.length);
+    }, 9000);
+    return () => clearInterval(t);
+  }, [data.heroes.length, openId, previewActive]);
+  const hero = data.heroes[heroIdx] ?? data.heroes[0];
+  const open = useCallback((id: string) => setOpenId(id), []);
+  const progressOf = (c: ContinueItem) =>
+    c.duration_seconds && c.duration_seconds > 0
+      ? (c.position_seconds / c.duration_seconds) * 100
+      : c.episode_count
+        ? (c.episode / c.episode_count) * 100
+        : undefined;
+  return { heroIdx, setHeroIdx, hero, openId, setOpenId, open, previewActive, setPreviewActive, resumeMap, progressOf };
+}
+
+type HomeState = ReturnType<typeof useHomeState>;
+
+function ReplicaShell({ children, theme }: { children: ReactNode; theme: SiteTheme }) {
+  return (
+    <NfThemeCtx.Provider value={theme}>
+      <div className="nf-home relative left-1/2 -mt-[81px] w-screen -translate-x-1/2 bg-[var(--nf-bg)] pb-16 text-white">
+        {children}
+      </div>
+    </NfThemeCtx.Provider>
+  );
+}
+
+function HomeModal({ data, s }: { data: NetflixHomeData; s: HomeState }) {
+  if (!s.openId) return null;
+  return (
+    <DetailModal
+      dramaId={s.openId}
+      resumeEp={s.resumeMap.get(s.openId)?.episode}
+      moreLikeThis={data.trending.filter((d) => d.id !== s.openId)}
+      onClose={() => s.setOpenId(null)}
+      onOpen={s.open}
+    />
+  );
+}
+
+function HomeRow({
+  title,
+  href,
+  subtitle,
+  titleClass = "text-lg font-bold sm:text-xl",
+  children,
+}: {
+  title: string;
+  href?: string;
+  subtitle?: string;
+  titleClass?: string;
+  children: ReactNode;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const scroll = (dir: 1 | -1) => {
+    const el = trackRef.current;
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.8, behavior: "smooth" });
+  };
+  return (
+    <section className="nf-row relative mt-8 [content-visibility:auto] [contain-intrinsic-size:auto_320px]">
+      <h2 className={`nf-row-title px-[4%] text-white ${titleClass}`}>
+        {href ? (
+          <Link href={href} className="hover:text-white/80">
+            {title}
+          </Link>
+        ) : (
+          title
+        )}
+        {subtitle && <span className="ml-3 text-sm font-medium text-white/50">{subtitle}</span>}
+      </h2>
+      <div className="group/row relative">
+        <button
+          type="button"
+          aria-label="Scroll left"
+          onClick={() => scroll(-1)}
+          className="absolute bottom-2 left-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/40 text-2xl text-white opacity-0 transition hover:bg-black/60 group-hover/row:opacity-100 sm:block"
+        >
+          ‹
+        </button>
+        <div ref={trackRef} className="no-scrollbar flex gap-2.5 overflow-x-auto px-[4%] py-3">
+          {children}
+        </div>
+        <button
+          type="button"
+          aria-label="Scroll right"
+          onClick={() => scroll(1)}
+          className="absolute bottom-2 right-0 top-0 z-40 hidden w-[4%] min-w-9 bg-black/40 text-2xl text-white opacity-0 transition hover:bg-black/60 group-hover/row:opacity-100 sm:block"
+        >
+          ›
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** Landscape 16:9 card with title + meta below (Disney/Prime/Apple/Hulu style). */
+function LandCard({
+  drama,
+  resumeEp,
+  progress,
+  onOpen,
+  ribbon,
+  widthClass = "w-64 sm:w-72",
+  metaExtra,
+}: {
+  drama: CardDrama;
+  resumeEp?: number;
+  progress?: number;
+  onOpen: (id: string) => void;
+  ribbon?: string;
+  widthClass?: string;
+  metaExtra?: string;
+}) {
+  const router = useRouter();
+  const ep = resumeEp ?? 1;
+  const ctxProgress = useProgress(drama.id);
+  const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
+  return (
+    <div
+      className={`group shrink-0 ${widthClass}`}
+      onMouseEnter={() => prefetchDetail(drama.id)}
+      onFocus={() => prefetchDetail(drama.id)}
+    >
+      <div
+        className="nf-card relative aspect-video cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:scale-[1.04] group-hover:shadow-[0_14px_36px_rgba(0,0,0,0.75)]"
+        onClick={() => onOpen(drama.id)}
+      >
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 256px, 320px" />
+        {ribbon && drama.has_videos ? (
+          <span className="absolute left-0 top-2 rounded-r bg-[var(--nf-accent)] px-2 py-0.5 text-[11px] font-bold text-white shadow">
+            {ribbon}
+          </span>
+        ) : null}
+        {shownProgress != null && (
+          <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
+            <span className="nf-progress-fill block h-full bg-[var(--nf-accent)]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
+          </span>
+        )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
+          <button
+            type="button"
+            aria-label={`Play ${drama.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(watchHref(drama.id, ep));
+            }}
+            className="nf-play-btn pointer-events-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-lg text-black transition hover:bg-white/80"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+      <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
+      <p className="mt-0.5 text-xs text-white/55">
+        {metaExtra ??
+          [
+            drama.episode_count ? `${drama.episode_count} Episodes` : "",
+            genreLine(drama),
+            drama.imdb_wr ? `★ ${drama.imdb_wr.toFixed(1)}` : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+      </p>
+    </div>
+  );
+}
+
+function ReplicaHero({
+  data,
+  s,
+  kicker,
+  heightClass = "h-[68svh] min-h-[480px] sm:h-[92vh] sm:min-h-[540px]",
+  indicators = "dots",
+  ctaClass = "bg-white text-black hover:bg-white/75",
+  ctaLabel = "▶ Play",
+  titleClass = "text-4xl font-black leading-[1.05] sm:text-5xl",
+  showSynopsis = true,
+  overlayClass = "from-[var(--nf-bg)]/95 via-[var(--nf-bg)]/55",
+}: {
+  data: NetflixHomeData;
+  s: HomeState;
+  kicker: string;
+  heightClass?: string;
+  indicators?: "dashes" | "dots" | "thumbs" | "none";
+  ctaClass?: string;
+  ctaLabel?: string;
+  titleClass?: string;
+  showSynopsis?: boolean;
+  overlayClass?: string;
+}) {
+  const router = useRouter();
+  const hero = s.hero;
+  if (!hero) return null;
+  return (
+    <header className={`relative overflow-hidden ${heightClass}`}>
+      {data.heroes.map((h, i) =>
+        h.poster_url ? (
+          <Image
+            key={h.id}
+            src={h.poster_url}
+            alt=""
+            fill
+            priority={i === 0}
+            sizes="100vw"
+            className={`object-cover object-[center_20%] brightness-[0.75] transition-opacity duration-700 ${i === s.heroIdx ? "opacity-100" : "opacity-0"}`}
+          />
+        ) : null
+      )}
+      <HeroPreview key={hero.id} hero={hero} previewUrl={data.previewUrls[hero.id] ?? null} paused={!!s.openId} onActiveChange={s.setPreviewActive} />
+      <div className={`absolute inset-0 bg-gradient-to-r ${overlayClass} to-transparent`} />
+      <div className="absolute inset-0 bg-gradient-to-t from-[var(--nf-bg)] via-transparent to-transparent" />
+      <div className="absolute bottom-[20%] left-[4%] z-10 max-w-2xl">
+        <p className="mb-2 text-[13px] font-extrabold tracking-[3px] text-[var(--nf-accent)]">{kicker}</p>
+        <h1 className={`nf-hero-title drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)] ${titleClass}`}>{hero.title}</h1>
+        <p className="mt-3 flex flex-wrap items-center gap-x-3 text-[15px] text-white/90">
+          <span className="font-bold text-[var(--nf-match)]">{hero.episode_count} Episodes</span>
+          {hero.platform && <span>{formatPlatform(hero.platform)}</span>}
+          <span>{genreLine(hero)}</span>
+          {hero.imdb_wr ? <span>★ {hero.imdb_wr.toFixed(1)}</span> : null}
+        </p>
+        {showSynopsis && hero.synopsis && (
+          <p className="nf-hero-synopsis mt-2 line-clamp-3 text-[15px] leading-relaxed text-white/85">{hero.synopsis}</p>
+        )}
+        <div className="mt-5 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => router.push(watchHref(hero.id, s.resumeMap.get(hero.id)?.episode ?? 1))}
+            className={`nf-hero-play inline-flex items-center gap-2 rounded px-7 py-2.5 text-[17px] font-bold transition ${ctaClass}`}
+          >
+            {ctaLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => s.open(hero.id)}
+            className="inline-flex items-center gap-2 rounded bg-[rgba(109,109,110,0.7)] px-6 py-2.5 text-[17px] font-bold text-white hover:bg-[rgba(109,109,110,0.4)]"
+          >
+            ⓘ More Info
+          </button>
+        </div>
+      </div>
+      {indicators === "dashes" && data.heroes.length > 1 && (
+        <div className="absolute bottom-8 right-[4%] z-10 flex gap-1.5">
+          {data.heroes.map((h, i) => (
+            <button key={h.id} type="button" aria-label={`Show featured ${i + 1}`} onClick={() => s.setHeroIdx(i)} className={`h-1 rounded-full transition-all duration-300 ${i === s.heroIdx ? "w-8 bg-white" : "w-4 bg-white/40 hover:bg-white/70"}`} />
+          ))}
+        </div>
+      )}
+      {indicators === "dots" && data.heroes.length > 1 && (
+        <div className="absolute bottom-8 right-[4%] z-10 flex gap-2">
+          {data.heroes.map((h, i) => (
+            <button key={h.id} type="button" aria-label={`Show featured ${i + 1}`} onClick={() => s.setHeroIdx(i)} className={`h-2.5 w-2.5 rounded-full transition ${i === s.heroIdx ? "bg-[var(--nf-accent)]" : "bg-white/40 hover:bg-white/70"}`} />
+          ))}
+        </div>
+      )}
+      {indicators === "thumbs" && data.heroes.length > 1 && (
+        <div className="absolute bottom-6 right-[4%] z-10 hidden gap-2 sm:flex">
+          {data.heroes.map((h, i) =>
+            h.poster_url ? (
+              <button key={h.id} type="button" aria-label={`Show featured ${i + 1}`} onClick={() => s.setHeroIdx(i)} className={`relative h-12 w-20 overflow-hidden rounded transition ${i === s.heroIdx ? "ring-2 ring-white" : "opacity-60 hover:opacity-100"}`}>
+                <Image src={h.poster_url} alt="" fill sizes="80px" className="object-cover" />
+              </button>
+            ) : null
+          )}
+        </div>
+      )}
+    </header>
+  );
+}
+
+function ChipsRow({ items }: { items: { label: string; href: string }[] }) {
+  return (
+    <div className="no-scrollbar flex gap-2 overflow-x-auto px-[4%] py-3">
+      {items.map((c, i) => (
+        <Link
+          key={c.label + c.href}
+          href={c.href}
+          className={`shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold transition ${i === 0 ? "bg-white text-black" : "bg-white/10 text-white hover:bg-white/20"}`}
+        >
+          {c.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+const TILE_ARTS = [
+  "linear-gradient(135deg,#123a7a,#0c1226)",
+  "linear-gradient(135deg,#3a2a7a,#14102e)",
+  "linear-gradient(135deg,#7a2a3a,#2e1016)",
+  "linear-gradient(135deg,#2a7a5e,#0e2e22)",
+  "linear-gradient(135deg,#7a5a12,#2e230c)",
+];
+
+function TilesRow({ tiles }: { tiles: { label: string; href: string }[] }) {
+  return (
+    <div className="grid grid-cols-2 gap-3 px-[4%] pt-4 sm:grid-cols-3 lg:grid-cols-5">
+      {tiles.slice(0, 5).map((t, i) => (
+        <Link
+          key={t.label}
+          href={t.href}
+          className="flex aspect-[16/9] items-center justify-center rounded-xl border border-white/15 px-2 text-center text-sm font-black uppercase tracking-[0.14em] text-white transition duration-300 hover:scale-[1.04] hover:border-white/60 hover:shadow-[0_0_24px_rgba(255,255,255,0.18)]"
+          style={{ background: TILE_ARTS[i % TILE_ARTS.length] }}
+        >
+          {t.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** Specials rows shared by replicas, rendered with the app's card component. */
+function SpecialRows({
+  data,
+  s,
+  cwLabel = "Continue Watching",
+  listLabel = "My List",
+  renderCard,
+  renderCwCard,
+}: {
+  data: NetflixHomeData;
+  s: HomeState;
+  cwLabel?: string;
+  listLabel?: string;
+  renderCard: (d: CardDrama) => ReactNode;
+  renderCwCard?: (c: ContinueItem) => ReactNode;
+}) {
+  return (
+    <>
+      {data.continueWatching.length > 0 && (
+        <HomeRow title={cwLabel}>
+          {data.continueWatching.map((c) =>
+            renderCwCard ? (
+              <Fragment key={c.id}>{renderCwCard(c)}</Fragment>
+            ) : (
+              <Fragment key={c.id}>{renderCard(c)}</Fragment>
+            )
+          )}
+        </HomeRow>
+      )}
+      {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
+        <HomeRow title={`Because you watched “${data.becauseYouWatched.sourceTitle}”`}>
+          {data.becauseYouWatched.dramas.map((d) => (
+            <Fragment key={d.id}>{renderCard(d)}</Fragment>
+          ))}
+        </HomeRow>
+      )}
+      {data.myList.length > 0 && (
+        <HomeRow title={listLabel} href="/favourites">
+          {data.myList.map((d) => (
+            <Fragment key={d.id}>{renderCard(d)}</Fragment>
+          ))}
+        </HomeRow>
+      )}
+      {data.dailyPicks.length > 0 && (
+        <HomeRow title="Today's Picks" subtitle={data.dailyLabel}>
+          {data.dailyPicks.map((d) => (
+            <Fragment key={d.id}>{renderCard(d)}</Fragment>
+          ))}
+        </HomeRow>
+      )}
+    </>
+  );
+}
+
+function GenreRows({ data, renderCard, suffix = "Dramas" }: { data: NetflixHomeData; renderCard: (d: CardDrama) => ReactNode; suffix?: string }) {
+  return (
+    <>
+      {data.genreRows.map((row) => (
+        <HomeRow key={row.genre} title={suffix ? `${row.genre} ${suffix}` : row.genre} href={`/genre/${encodeURIComponent(row.genre)}`}>
+          {row.dramas.map((d) => (
+            <Fragment key={d.id}>{renderCard(d)}</Fragment>
+          ))}
+        </HomeRow>
+      ))}
+    </>
+  );
+}
+
+/* ---------------- Prime Video replica ---------------- */
+function PrimeHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => (
+    <LandCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} ribbon="Included" />
+  );
+  const cwCard = (c: ContinueItem) => (
+    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} ribbon="Included" metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} />
+  );
+  return (
+    <ReplicaShell theme="prime">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="SHORTDRAMA ORIGINALS"
+        heightClass="h-[62svh] min-h-[440px] sm:h-[72vh]"
+        indicators="thumbs"
+        ctaClass="bg-[#00a8e1] text-white hover:bg-[#33bcf0] !rounded-full"
+        ctaLabel="▶ Play"
+      />
+      <main className="relative z-10 -mt-10">
+        <SpecialRows data={data} s={s} listLabel="Your Watchlist" renderCard={card} renderCwCard={cwCard} />
+        {data.trending.length > 0 && (
+          <HomeRow title="Dramas we think you'll like" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New Releases" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.hiddenGems.length > 0 && (
+          <HomeRow title="Popular on ShortDrama" href="/top-imdb">
+            {data.hiddenGems.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} suffix="" />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Apple TV+ replica ---------------- */
+function AppleHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => (
+    <LandCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} widthClass="w-72 sm:w-80" />
+  );
+  const upNext = (c: ContinueItem) => (
+    <LandCard
+      drama={c}
+      resumeEp={c.episode}
+      progress={s.progressOf(c)}
+      onOpen={s.open}
+      widthClass="w-80 sm:w-96"
+      metaExtra={`Episode ${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""} · ${genreLine(c)}`}
+    />
+  );
+  return (
+    <ReplicaShell theme="apple">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="SHORTDRAMA TV+"
+        heightClass="h-[100svh] min-h-[560px]"
+        indicators="none"
+        ctaClass="bg-white text-black hover:bg-white/80 !rounded-full"
+        titleClass="text-5xl font-black leading-[1.02] sm:text-7xl"
+        showSynopsis={false}
+        overlayClass="from-black/70 via-black/25"
+      />
+      <main className="relative z-10 -mt-24">
+        {data.continueWatching.length > 0 && (
+          <HomeRow title="Up Next" titleClass="text-2xl font-bold">
+            {data.continueWatching.map((c) => (
+              <Fragment key={c.id}>{upNext(c)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
+          <HomeRow title={`Because You Watched “${data.becauseYouWatched.sourceTitle}”`} titleClass="text-2xl font-bold">
+            {data.becauseYouWatched.dramas.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.trending.length > 0 && (
+          <HomeRow title="Trending Now" href="/explore" titleClass="text-2xl font-bold">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.myList.length > 0 && (
+          <HomeRow title="My List" href="/favourites" titleClass="text-2xl font-bold">
+            {data.myList.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.dailyPicks.length > 0 && (
+          <HomeRow title="Today's Picks" subtitle={data.dailyLabel} titleClass="text-2xl font-bold">
+            {data.dailyPicks.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New Releases" href="/new" titleClass="text-2xl font-bold">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Max replica ---------------- */
+function MaxHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  const spotlight = data.trending[0];
+  return (
+    <ReplicaShell theme="max">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="SHORTDRAMA ORIGINALS"
+        indicators="dashes"
+        ctaClass="bg-[#1ce783] text-[#04150b] hover:bg-[#4deea0] !rounded-full"
+        overlayClass="from-black/95 via-black/50"
+      />
+      <main className="relative z-10 -mt-16">
+        {spotlight && (
+          <HomeRow title="Spotlight" href="/explore">
+            <LandCard drama={spotlight} resumeEp={s.resumeMap.get(spotlight.id)?.episode} onOpen={s.open} widthClass="w-[30rem] max-w-[86vw] sm:w-[36rem]" />
+            {data.trending.slice(1, 6).map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="Just Added" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.trending.length > 0 && (
+          <HomeRow title="Trending Now" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Hulu replica ---------------- */
+function HuluHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => (
+    <LandCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />
+  );
+  const cwCard = (c: ContinueItem) => (
+    <LandCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} metaExtra={`S1 E${c.episode}${c.episode_count ? ` of ${c.episode_count}` : ""}`} />
+  );
+  return (
+    <ReplicaShell theme="hulu">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="SHORTDRAMA ORIGINALS"
+        heightClass="h-[64svh] min-h-[460px] sm:h-[78vh]"
+        indicators="dots"
+        ctaClass="bg-white text-black hover:bg-white/80 !rounded-full"
+        overlayClass="from-[#04150b]/95 via-[#04150b]/50"
+      />
+      <main className="relative z-10 -mt-12">
+        <SpecialRows data={data} s={s} cwLabel="Keep Watching" listLabel="My Stuff" renderCard={card} renderCwCard={cwCard} />
+        <TilesRow
+          tiles={data.genreRows.slice(0, 5).map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` }))}
+        />
+        {data.trending.length > 0 && (
+          <HomeRow title="Trending Now" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New This Week" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Crunchyroll replica ---------------- */
+function CrunchyHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme="crunchyroll">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="NEW THIS SEASON"
+        heightClass="h-[60svh] min-h-[420px] sm:h-[72vh]"
+        indicators="dots"
+        ctaClass="bg-[#f47521] text-white hover:bg-[#ff8a3d] !rounded-full"
+        ctaLabel="▶ Watch Now"
+      />
+      <main className="relative z-10 -mt-12">
+        <SpecialRows data={data} s={s} listLabel="My Watchlist" renderCard={card} renderCwCard={cwCard} />
+        {data.trending.length > 0 && (
+          <HomeRow title="Most Popular" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New Episodes" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.top10.length > 0 && (
+          <HomeRow title="Top Rated" href="/top-imdb">
+            {data.top10.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} suffix="" />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Peacock replica ---------------- */
+function PeacockHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme="peacock">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="PEACOCK-STYLE PICKS"
+        indicators="dots"
+        ctaClass="bg-white text-black hover:bg-white/80 !rounded-full"
+      />
+      <main className="relative z-10 -mt-16">
+        <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
+        {data.trending.length > 0 && (
+          <HomeRow title="Trending Now" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New on ShortDrama" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Paramount+ replica ---------------- */
+function ParamountHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme="paramount">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="PARAMOUNT-STYLE ORIGINALS"
+        indicators="dots"
+        ctaClass="bg-[#0064ff] text-white hover:bg-[#3385ff] !rounded-full"
+        overlayClass="from-[#000428]/95 via-[#001a4d]/55"
+      />
+      <main className="relative z-10 -mt-12">
+        <TilesRow
+          tiles={data.genreRows.slice(0, 5).map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` }))}
+        />
+        <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
+        {data.trending.length > 0 && (
+          <HomeRow title="Popular Now" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New Episodes" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Viki replica ---------------- */
+function VikiCard({
+  drama,
+  resumeEp,
+  progress,
+  onOpen,
+}: {
+  drama: CardDrama;
+  resumeEp?: number;
+  progress?: number;
+  onOpen: (id: string) => void;
+}) {
+  const router = useRouter();
+  const ep = resumeEp ?? 1;
+  const ctxProgress = useProgress(drama.id);
+  const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
+  return (
+    <div
+      className="group w-36 shrink-0 sm:w-44"
+      onMouseEnter={() => prefetchDetail(drama.id)}
+      onFocus={() => prefetchDetail(drama.id)}
+    >
+      <div
+        className="nf-card relative aspect-[3/4] cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:scale-[1.04] group-hover:shadow-[0_14px_36px_rgba(0,0,0,0.75)]"
+        onClick={() => onOpen(drama.id)}
+      >
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 144px, 176px" />
+        {drama.has_subtitles ? (
+          <span className="absolute right-1.5 top-1.5 rounded bg-[#00c3d4] px-1.5 py-0.5 text-[10px] font-bold text-[#04222a]">EN SUBS</span>
+        ) : null}
+        {shownProgress != null && (
+          <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
+            <span className="block h-full bg-[#00c3d4]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
+          </span>
+        )}
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 transition duration-200 group-hover:opacity-100">
+          <button
+            type="button"
+            aria-label={`Play ${drama.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(watchHref(drama.id, ep));
+            }}
+            className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#00c3d4] text-base text-[#04222a] transition hover:bg-[#33d3e2]"
+          >
+            ▶
+          </button>
+        </div>
+      </div>
+      <p className="mt-2 line-clamp-1 text-sm font-semibold text-white">{drama.title}</p>
+      <p className="mt-0.5 text-xs text-white/55">
+        {drama.imdb_wr ? <span className="font-semibold text-[#ffd34d]">★ {drama.imdb_wr.toFixed(1)}</span> : null}
+        {drama.imdb_wr && drama.episode_count ? " · " : ""}
+        {drama.episode_count ? `${drama.episode_count} eps` : ""}
+        {genreLine(drama) ? ` · ${genreLine(drama)}` : ""}
+      </p>
+    </div>
+  );
+}
+
+function VikiHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const card = (d: CardDrama) => <VikiCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <VikiCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme="viki">
+      <ReplicaHero
+        data={data}
+        s={s}
+        kicker="VIKI-STYLE ORIGINALS"
+        indicators="dots"
+        ctaClass="bg-[#00c3d4] text-[#04222a] hover:bg-[#33d3e2] !rounded-full"
+      />
+      <main className="relative z-10 -mt-16">
+        <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
+        {data.subtitled && data.subtitled.length > 0 && (
+          <HomeRow title="Subtitled Dramas" href="/subtitles">
+            {data.subtitled.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.top10.length > 0 && (
+          <HomeRow title="Top Rated" href="/top-imdb">
+            {data.top10.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.trending.length > 0 && (
+          <HomeRow title="Trending" href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title="New Releases" href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <GenreRows data={data} renderCard={card} suffix="" />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- Indian apps replica (JioHotstar / Zee5 / SonyLIV) ---------------- */
+const INDIAN_CONFIG: Record<string, { kicker: string; freshLabel: string; trendLabel: string; cta: string }> = {
+  hotstar: { kicker: "SHORTDRAMA SPECIALS", freshLabel: "Latest Releases", trendLabel: "Popular Now", cta: "bg-[#1f80e0] text-white hover:bg-[#4a9be8] !rounded-full" },
+  zee5: { kicker: "SHORTDRAMA ORIGINALS", freshLabel: "New Releases", trendLabel: "Trending Now", cta: "bg-[#8230c6] text-white hover:bg-[#9a4ed8] !rounded-full" },
+  sonyliv: { kicker: "SHORTDRAMA ORIGINALS", freshLabel: "Latest Episodes", trendLabel: "Trending Now", cta: "bg-[#00b8f0] text-white hover:bg-[#33c6f5] !rounded-full" },
+};
+
+function IndianAppHomeView({ data, theme }: { data: NetflixHomeData; theme: SiteTheme }) {
+  const s = useHomeState(data);
+  const cfg = INDIAN_CONFIG[theme] ?? INDIAN_CONFIG.hotstar;
+  const card = (d: CardDrama) => <NfCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  const cwCard = (c: ContinueItem) => <NfCard drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme={theme}>
+      <ReplicaHero data={data} s={s} kicker={cfg.kicker} indicators="dots" ctaClass={cfg.cta} heightClass="h-[60svh] min-h-[420px] sm:h-[74vh]" />
+      <main className="relative z-10 -mt-10">
+        <ChipsRow
+          items={[
+            { label: "All", href: "/browse" },
+            ...data.genreRows.map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` })),
+            { label: "New", href: "/new" },
+            { label: "Top Rated", href: "/top-imdb" },
+          ]}
+        />
+        <SpecialRows data={data} s={s} renderCard={card} renderCwCard={cwCard} />
+        {data.freshArrivals.length > 0 && (
+          <HomeRow title={cfg.freshLabel} href="/new">
+            {data.freshArrivals.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        {data.trending.length > 0 && (
+          <HomeRow title={cfg.trendLabel} href="/explore">
+            {data.trending.map((d) => (
+              <Fragment key={d.id}>{card(d)}</Fragment>
+            ))}
+          </HomeRow>
+        )}
+        <TilesRow
+          tiles={data.genreRows.slice(0, 5).map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` }))}
+        />
+        <GenreRows data={data} renderCard={card} />
+      </main>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
+  );
+}
+
+/* ---------------- YouTube replica ---------------- */
+function YtCard({
+  drama,
+  resumeEp,
+  progress,
+  onOpen,
+}: {
+  drama: CardDrama;
+  resumeEp?: number;
+  progress?: number;
+  onOpen: (id: string) => void;
+}) {
+  const router = useRouter();
+  const ep = resumeEp ?? 1;
+  const ctxProgress = useProgress(drama.id);
+  const shownProgress = progress ?? (ctxProgress != null ? ctxProgress * 100 : undefined);
+  const channel = drama.platform ? formatPlatform(drama.platform) : "ShortDrama";
+  return (
+    <div onMouseEnter={() => prefetchDetail(drama.id)} onFocus={() => prefetchDetail(drama.id)}>
+      <div
+        className="relative aspect-video cursor-pointer overflow-hidden rounded-xl transition duration-200 hover:rounded-none"
+        onClick={() => onOpen(drama.id)}
+      >
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 50vw, 320px" />
+        {drama.episode_count ? (
+          <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+            {drama.episode_count} eps
+          </span>
+        ) : null}
+        {shownProgress != null && (
+          <span className="absolute inset-x-0 bottom-0 z-10 h-1 bg-white/25">
+            <span className="block h-full bg-[#ff0033]" style={{ width: `${Math.min(100, Math.max(2, shownProgress))}%` }} />
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={`Play ${drama.title}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            router.push(watchHref(drama.id, ep));
+          }}
+          className="absolute inset-0 flex items-center justify-center bg-black/30 text-3xl text-white opacity-0 transition hover:opacity-100"
+        >
+          ▶
+        </button>
+      </div>
+      <div className="mt-2.5 flex gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm font-bold text-white" aria-hidden="true">
+          {channel.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="line-clamp-2 text-sm font-semibold leading-snug text-white">{drama.title}</p>
+          <p className="mt-0.5 text-xs text-white/55">{channel}</p>
+          <p className="text-xs text-white/55">
+            {[drama.episode_count ? `${drama.episode_count} episodes` : "", drama.imdb_wr ? `★ ${drama.imdb_wr.toFixed(1)}` : "", genreLine(drama)].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const YT_SIDEBAR: { label: string; href: string; glyph: string }[] = [
+  { label: "Home", href: "/", glyph: "⌂" },
+  { label: "Shorts", href: "/new", glyph: "▶" },
+  { label: "Subscriptions", href: "/explore", glyph: "▦" },
+  { label: "You", href: "/favourites", glyph: "◉" },
+  { label: "Watch Later", href: "/watch-later", glyph: "◷" },
+  { label: "Top Rated", href: "/top-imdb", glyph: "★" },
+  { label: "Browse All", href: "/browse", glyph: "≡" },
+];
+
+function YouTubeHomeView({ data }: { data: NetflixHomeData }) {
+  const s = useHomeState(data);
+  const gridDramas = useMemo(() => {
+    const seen = new Set<string>();
+    const out: DramaRow[] = [];
+    for (const d of [...data.trending, ...data.dailyPicks, ...data.freshArrivals, ...data.hiddenGems]) {
+      if (!seen.has(d.id)) {
+        seen.add(d.id);
+        out.push(d);
+      }
+    }
+    return out.slice(0, 24);
+  }, [data.trending, data.dailyPicks, data.freshArrivals, data.hiddenGems]);
+  const card = (d: CardDrama) => <YtCard drama={d} resumeEp={s.resumeMap.get(d.id)?.episode} onOpen={s.open} />;
+  return (
+    <ReplicaShell theme="youtube">
+      <div className="flex pt-[81px]">
+        <aside className="sticky top-[81px] hidden h-[calc(100vh-81px)] w-60 shrink-0 overflow-y-auto px-3 py-4 lg:block" aria-label="YouTube-style sidebar">
+          {YT_SIDEBAR.map((item, i) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              className={`flex items-center gap-5 rounded-lg px-3 py-2.5 text-sm ${i === 0 ? "bg-white/10 font-semibold text-white" : "text-white/85 hover:bg-white/10"}`}
+            >
+              <span className="w-5 text-center text-base" aria-hidden="true">{item.glyph}</span>
+              {item.label}
+            </Link>
+          ))}
+          <div className="my-3 border-t border-white/10" />
+          <p className="px-3 py-1 text-sm font-semibold text-white">Genres</p>
+          {data.genreRows.map((r) => (
+            <Link key={r.genre} href={`/genre/${encodeURIComponent(r.genre)}`} className="flex items-center gap-5 rounded-lg px-3 py-2 text-sm text-white/85 hover:bg-white/10">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15 text-[11px] font-bold" aria-hidden="true">{r.genre.charAt(0)}</span>
+              {r.genre}
+            </Link>
+          ))}
+        </aside>
+        <main className="min-w-0 flex-1 px-4 sm:px-6">
+          <ChipsRow
+            items={[
+              { label: "All", href: "/browse" },
+              ...data.genreRows.map((r) => ({ label: r.genre, href: `/genre/${encodeURIComponent(r.genre)}` })),
+              { label: "New", href: "/new" },
+              { label: "Top Rated", href: "/top-imdb" },
+            ]}
+          />
+          {data.continueWatching.length > 0 && (
+            <section className="mt-4">
+              <h2 className="mb-3 text-lg font-bold text-white">Continue watching</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {data.continueWatching.slice(0, 8).map((c) => (
+                  <YtCard key={c.id} drama={c} resumeEp={c.episode} progress={s.progressOf(c)} onOpen={s.open} />
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="mt-8">
+            <h2 className="mb-3 text-lg font-bold text-white">Recommended</h2>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+              {gridDramas.map((d) => (
+                <Fragment key={d.id}>{card(d)}</Fragment>
+              ))}
+            </div>
+          </section>
+          {data.becauseYouWatched && data.becauseYouWatched.dramas.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">Because you watched “{data.becauseYouWatched.sourceTitle}”</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {data.becauseYouWatched.dramas.slice(0, 8).map((d) => (
+                  <Fragment key={d.id}>{card(d)}</Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+          {data.myList.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">Your library</h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {data.myList.slice(0, 8).map((d) => (
+                  <Fragment key={d.id}>{card(d)}</Fragment>
+                ))}
+              </div>
+            </section>
+          )}
+          {data.genreRows.map((row) => (
+            <section key={row.genre} className="mt-10">
+              <h2 className="mb-3 text-lg font-bold text-white">
+                <Link href={`/genre/${encodeURIComponent(row.genre)}`} className="hover:text-white/80">{row.genre}</Link>
+              </h2>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 xl:grid-cols-4">
+                {row.dramas.slice(0, 8).map((d) => (
+                  <Fragment key={d.id}>{card(d)}</Fragment>
+                ))}
+              </div>
+            </section>
+          ))}
+        </main>
+      </div>
+      <HomeModal data={data} s={s} />
+    </ReplicaShell>
   );
 }

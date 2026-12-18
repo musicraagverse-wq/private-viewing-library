@@ -557,39 +557,14 @@ html[data-theme="viki"] .nf-subs-badge {
 html[data-theme="youtube"] .nf-eps-chip {
   display: inline-block;
 }
+html[data-theme="crunchyroll"] .nf-eps-chip {
+  display: inline-block;
+}
 html[data-theme="youtube"] .nf-free-badge {
   display: none;
 }
-/* Hero Play button follows each app's CTA style. */
-html:is([data-theme="prime"], [data-theme="crunchyroll"], [data-theme="hotstar"], [data-theme="paramount"], [data-theme="zee5"], [data-theme="sonyliv"]) .nf-hero-play {
-  background-color: var(--nf-accent);
-  color: #ffffff;
-  border-radius: 999px;
-}
-html:is([data-theme="prime"], [data-theme="crunchyroll"], [data-theme="hotstar"], [data-theme="paramount"], [data-theme="zee5"], [data-theme="sonyliv"]) .nf-hero-play:hover {
-  background-color: var(--nf-accent);
-  filter: brightness(1.15);
-}
-html[data-theme="max"] .nf-hero-play {
-  background-color: #1ce783;
-  color: #04150b;
-  border-radius: 999px;
-}
-html[data-theme="max"] .nf-hero-play:hover {
-  background-color: #4deea0;
-}
-html[data-theme="viki"] .nf-hero-play {
-  background-color: var(--nf-accent);
-  color: #04222a;
-  border-radius: 999px;
-}
-html[data-theme="viki"] .nf-hero-play:hover {
-  background-color: var(--nf-accent);
-  filter: brightness(1.12);
-}
-html:is([data-theme="apple"], [data-theme="peacock"]) .nf-hero-play {
-  border-radius: 999px;
-}
+/* Hero Play CTA colors/radii are set explicitly per replica view
+   (ReplicaHero ctaClass); no theme overrides here. */
 /* Hero proportions per app. */
 html[data-theme="apple"] .nf-home header {
   height: 100svh;

@@ -19,6 +19,8 @@ export interface DramaRow {
   scraped_at: string | null;
   imdb_id: string | null;
   cast_data: string | null;
+  imdb_wr?: number | null;
+  has_subtitles?: number | null;
 }
 
 export interface WatchProgress {

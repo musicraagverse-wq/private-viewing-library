@@ -26,12 +26,12 @@ const NO_DM = `(alt_source IS NULL OR alt_source NOT LIKE '%dailymotion:%' OR ha
 
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
-  // v2: CARD_COLS gained has_subtitles (2026-12-19) — old entries lack it.
-  return unstable_cache(fn, ["db-v2", key], { revalidate: 3600, tags: [`db:${key}`] });
+  // v3: CARD_COLS gained imdb_wr (2026-12-19) for replica card meta.
+  return unstable_cache(fn, ["db-v3", key], { revalidate: 3600, tags: [`db:${key}`] });
 }
 
 /** Slim column list for tile/card listings — never fetch episode_urls/synopsis/cast_data per tile. */
-const CARD_COLS = "id, title, poster_url, platform, episode_count, has_videos, alt_source, has_subtitles";
+const CARD_COLS = "id, title, poster_url, platform, episode_count, has_videos, alt_source, has_subtitles, imdb_wr";
 
 /** Build WHERE clause with $n placeholders for Postgres. */
 function buildWhere(

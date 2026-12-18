@@ -34,6 +34,81 @@ const DISNEY_NAV = [
   { href: "/explore", label: "Series", Icon: dIcon(<><rect x="3" y="7" width="18" height="13" rx="2" /><path d="m8 3 4 4 4-4" /></>) },
 ];
 
+/** Per-app replica header navs (label + destination). Apple hides nav; YouTube uses its sidebar. */
+const APP_NAVS: Record<string, { href: string; label: string }[]> = {
+  netflix: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV Shows" },
+    { href: "/explore", label: "Movies" },
+    { href: "/new", label: "New & Popular" },
+    { href: "/favourites", label: "My List" },
+  ],
+  prime: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "Store" },
+    { href: "/new", label: "Live TV" },
+    { href: "/explore", label: "Categories" },
+    { href: "/favourites", label: "My Stuff" },
+  ],
+  max: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "Series" },
+    { href: "/explore", label: "Movies" },
+    { href: "/top-imdb", label: "Originals" },
+    { href: "/new", label: "Just Added" },
+  ],
+  hulu: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV" },
+    { href: "/explore", label: "Movies" },
+    { href: "/favourites", label: "My Stuff" },
+  ],
+  crunchyroll: [
+    { href: "/", label: "Home" },
+    { href: "/new", label: "New" },
+    { href: "/top-imdb", label: "Popular" },
+    { href: "/explore", label: "Genres" },
+    { href: "/favourites", label: "Watchlist" },
+  ],
+  peacock: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV Shows" },
+    { href: "/explore", label: "Movies" },
+    { href: "/new", label: "News" },
+  ],
+  paramount: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "Shows" },
+    { href: "/explore", label: "Movies" },
+    { href: "/new", label: "Live TV" },
+  ],
+  viki: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "Drama" },
+    { href: "/subtitles", label: "Subtitled" },
+    { href: "/explore", label: "Genres" },
+    { href: "/favourites", label: "Watchlist" },
+  ],
+  hotstar: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV" },
+    { href: "/explore", label: "Movies" },
+    { href: "/top-imdb", label: "Specials" },
+  ],
+  zee5: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV Shows" },
+    { href: "/explore", label: "Movies" },
+    { href: "/top-imdb", label: "Originals" },
+  ],
+  sonyliv: [
+    { href: "/", label: "Home" },
+    { href: "/browse", label: "TV Shows" },
+    { href: "/explore", label: "Movies" },
+    { href: "/top-imdb", label: "Originals" },
+  ],
+};
+
 export const EXPLORE_LINKS = [
   { href: "/browse", label: "All Dramas", desc: "Filter the full catalog" },
   { href: "/subtitles", label: "With Subtitles", desc: "Titles with subtitle tracks" },
@@ -397,6 +472,11 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
         </Link>
 
         {/* Desktop main nav */}
+        {theme === "youtube" && (
+          <div className="mx-auto hidden w-full max-w-xl px-4 md:block">
+            <SearchBox />
+          </div>
+        )}
         {theme === "disney" ? (
           <nav aria-label="Primary" className="hidden items-center gap-7 text-[13px] font-bold uppercase tracking-wide lg:flex">
             {DISNEY_NAV.map((l) => {
@@ -415,7 +495,23 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
               );
             })}
           </nav>
-        ) : (
+        ) : APP_NAVS[theme] ? (
+          <nav aria-label="Primary" className="hidden items-center gap-6 text-sm font-semibold lg:flex">
+            {APP_NAVS[theme].map((l) => {
+              const active = isActive(pathname, l.href);
+              return (
+                <Link
+                  key={l.href + l.label}
+                  href={l.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`py-1 transition-colors ${active ? "text-text" : "text-muted hover:text-text"}`}
+                >
+                  {l.label}
+                </Link>
+              );
+            })}
+          </nav>
+        ) : theme === "apple" || theme === "youtube" ? null : (
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm font-semibold lg:flex">
           {MAIN_LINKS.slice(0, 1).map((l) => {
             const active = isActive(pathname, l.href);
@@ -451,7 +547,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
 
         {/* Utility area */}
         <div className="ml-auto hidden items-center gap-1 md:flex">
-          <SearchBox />
+          {theme !== "youtube" && <SearchBox />}
           <ThemeToggle />
           <HideDmToggle />
           {utilLink("/favourites", "Favourites", HeartIcon)}
