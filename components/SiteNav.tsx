@@ -6,6 +6,7 @@ import { useState, useRef, useEffect } from "react";
 import LogoutButton, { LogoutMenuItem } from "./LogoutButton";
 import HideDmToggle from "./HideDmToggle";
 import ThemeToggle from "./ThemeToggle";
+import StackedWordmark from "./BrandMark";
 
 export const MAIN_LINKS = [
   { href: "/", label: "Home" },
@@ -368,11 +369,11 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
       <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 text-xl font-extrabold tracking-tight" aria-label="Short Drama home">
           <img src="/logo.svg" alt="" className="brand-default-only h-8 w-8 rounded-lg" />
-          <img src="/logo-max.svg" alt="" className="brand-max-only h-8 w-8 rounded-lg" />
-          <span className="brand-word hidden sm:inline">
+          <span className="brand-default-only hidden sm:inline">
             <span className="text-primary">Short</span>
             <span className="text-text">Drama</span>
           </span>
+          <StackedWordmark className="text-[17px]" />
         </Link>
 
         {/* Desktop main nav */}

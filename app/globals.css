@@ -179,22 +179,20 @@ html[data-theme="max"] .nf-play-btn:hover {
   background-color: #4deea0;
 }
 
-/* Brand wordmark: Max theme gets the bold uppercase gradient treatment. */
-.brand-max-only {
+/* Brand: Max theme swaps the default mark for the stacked HBO-style
+   wordmark (silver gradient, ring-O with green play button). */
+.brand-stacked {
   display: none;
 }
-html[data-theme="max"] .brand-max-only {
-  display: inline-block;
+html[data-theme="max"] .brand-stacked {
+  display: inline-flex;
 }
 html[data-theme="max"] .brand-default-only {
   display: none;
 }
-html[data-theme="max"] .brand-word {
-  background: linear-gradient(90deg, #7dd3fc, #3d7bff 45%, #a78bfa);
+.brand-silver {
+  background: linear-gradient(180deg, #ffffff 0%, #d7d7dc 52%, #9a9aa1 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  font-weight: 900;
 }
