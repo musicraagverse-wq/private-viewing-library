@@ -437,7 +437,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
         {/* YouTube: search centered in the free space between nav and
             utility (flex flow — can never overlap either side). */}
         {theme === "youtube" && (
-          <div className="hidden min-w-0 flex-1 justify-center px-2 min-[1560px]:flex">
+          <div className="hidden min-w-0 flex-1 justify-center px-2 min-[1400px]:flex">
             <div className="w-full max-w-md [&_input]:w-full [&_input]:focus:w-full">
               <SearchBox />
             </div>
@@ -449,7 +449,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           {theme !== "youtube" ? (
             <SearchBox />
           ) : (
-            <span className="min-[1560px]:hidden">
+            <span className="min-[1400px]:hidden">
               <SearchBox />
             </span>
           )}
