@@ -122,6 +122,12 @@ export async function GET(req: NextRequest) {
           { signal: controller.signal, headers: { Accept: "application/json" } }
         );
         if (res.status === 404) {
+          // Primary gone upstream — exactly when the ChartDrama backup
+          // layer matters. Try it before declaring the episode unavailable.
+          if (fdDramaId) {
+            const fd = await resolveFindDrama(fdDramaId, episode);
+            if (fd) return fd;
+          }
           return NextResponse.json(
             { error: "episode_unavailable", retryable: false },
             { status: 404 }
@@ -135,6 +141,10 @@ export async function GET(req: NextRequest) {
         const rawUrl =
           epEntry && typeof epEntry.url === "string" ? epEntry.url : null;
         if (!rawUrl) {
+          if (fdDramaId) {
+            const fd = await resolveFindDrama(fdDramaId, episode);
+            if (fd) return fd;
+          }
           return NextResponse.json(
             { error: "episode_unavailable", retryable: false },
             { status: 404 }
@@ -186,6 +196,11 @@ export async function GET(req: NextRequest) {
       headers: { Accept: "application/json" },
     });
     if (res.status === 404) {
+      // Primary gone upstream — try the ChartDrama backup layer first.
+      if (fdDramaId) {
+        const fd = await resolveFindDrama(fdDramaId, episode);
+        if (fd) return fd;
+      }
       return NextResponse.json(
         { error: "episode_unavailable", retryable: false },
         { status: 404 }
