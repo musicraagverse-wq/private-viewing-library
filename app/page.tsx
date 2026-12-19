@@ -115,11 +115,11 @@ export default async function Home({
       // truly posterless dramas are excluded from home.
       const hasThumb = (d: { poster_url?: string | null }) => !!d.poster_url;
       continueWatching = continueWatching.filter(hasThumb).slice(0, 10);
-      trending = trending.filter(hasThumb).slice(0, 12);
-      freshArrivals = freshArrivals.filter(hasThumb).slice(0, 12);
-      hiddenGems = hiddenGems.filter(hasThumb).slice(0, 12);
-      dailyPicks = dailyPicks.filter(hasThumb).slice(0, 14);
-      myList = myList.filter(hasThumb).slice(0, 20);
+      trending = trending.filter(hasThumb).slice(0, 10);
+      freshArrivals = freshArrivals.filter(hasThumb).slice(0, 10);
+      hiddenGems = hiddenGems.filter(hasThumb).slice(0, 10);
+      dailyPicks = dailyPicks.filter(hasThumb).slice(0, 12);
+      myList = myList.filter(hasThumb).slice(0, 14);
       topImdb = topImdb.filter(hasThumb).slice(0, 12);
       if (becauseYouWatched) {
         const dramas = becauseYouWatched.dramas.filter(hasThumb);
@@ -143,7 +143,7 @@ export default async function Home({
               genre: g.genre,
               dramas: (await browseByGenre(g.genre, 1, 30, hideDm)).dramas
                 .filter(hasThumb)
-                .slice(0, 14),
+                .slice(0, 10),
             }))
           ),
         ]);
@@ -156,7 +156,7 @@ export default async function Home({
         const previewUrls = await getHeroPreviewUrls(heroes.map((h) => h.id)).catch(() => ({}));
         const subtitled =
           themeCookie === "viki"
-            ? (await getSubtitledDramas(20, hideDm).catch(() => [])).filter(hasThumb).slice(0, 14)
+            ? (await getSubtitledDramas(20, hideDm).catch(() => [])).filter(hasThumb).slice(0, 10)
             : [];
         netflixData = {
           heroes,

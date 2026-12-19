@@ -984,6 +984,7 @@ function DisneyCard({
           posterUrl={drama.poster_url}
           className="h-full w-full"
           sizes="(max-width: 640px) 256px, 288px"
+          fillMode="blur"
         />
         {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {shownProgress != null && (
@@ -1635,7 +1636,7 @@ function LandCard({
         className="nf-card relative aspect-video cursor-pointer overflow-hidden rounded-lg transition duration-300 group-hover:z-20 group-hover:scale-[1.08] group-hover:shadow-[0_16px_44px_rgba(0,0,0,0.85)]"
         onClick={() => onOpen(drama.id)}
       >
-        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 256px, 320px" />
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 256px, 320px" fillMode="blur" />
         {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {ribbon && drama.has_videos ? (
           <span className="absolute left-0 top-2 rounded-r bg-[var(--nf-accent)] px-2 py-0.5 text-[11px] font-bold text-white shadow">
@@ -2418,7 +2419,7 @@ function YtCard({
         className="relative aspect-video cursor-pointer overflow-hidden rounded-xl transition duration-200 hover:rounded-none"
         onClick={() => onOpen(drama.id)}
       >
-        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 50vw, 320px" />
+        <Poster title={drama.title} posterUrl={drama.poster_url} className="h-full w-full" sizes="(max-width: 640px) 50vw, 320px" fillMode="blur" />
         {onRemove && <RemoveCwButton title={drama.title} onRemove={onRemove} />}
         {drama.episode_count ? (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold text-white">
