@@ -391,7 +391,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           : "border-b border-border bg-bg/95 backdrop-blur"
       }`}
     >
-      <div className="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6">
+      <div className={`relative mx-auto flex ${theme === "youtube" ? "max-w-[1600px]" : "max-w-7xl"} items-center gap-4 px-4 py-3 sm:px-6`}>
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Short Drama home">
           <StackedWordmark className="text-[17px]" />
         </Link>
@@ -437,7 +437,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
         {/* YouTube: search centered in the free space between nav and
             utility (flex flow — can never overlap either side). */}
         {theme === "youtube" && (
-          <div className="hidden min-w-0 flex-1 justify-center px-2 xl:flex">
+          <div className="hidden min-w-0 flex-1 justify-center px-2 min-[1560px]:flex">
             <div className="w-full max-w-md [&_input]:w-full [&_input]:focus:w-full">
               <SearchBox />
             </div>
@@ -449,7 +449,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           {theme !== "youtube" ? (
             <SearchBox />
           ) : (
-            <span className="xl:hidden">
+            <span className="min-[1560px]:hidden">
               <SearchBox />
             </span>
           )}
