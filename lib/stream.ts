@@ -88,8 +88,14 @@ export class StreamResolveError extends Error {
 const MAX_ATTEMPTS = 6;
 const BACKOFF_MS = [0, 500, 1000, 2000, 4000, 8000];
 
-/** Fetch a fresh stream URL for one episode, retrying transient failures. */
-export async function resolveStream(dramaId: string, episode: number): Promise<ResolvedStream> {
+/** Fetch a fresh stream URL for one episode, retrying transient failures.
+ *  src="finddrama" resolves the ChartDrama backup layer instead of the
+ *  primary source (player failover). */
+export async function resolveStream(
+  dramaId: string,
+  episode: number,
+  src?: "finddrama"
+): Promise<ResolvedStream> {
   let last: StreamResolveError = new StreamResolveError("upstream_unavailable", true);
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (attempt > 0) {
@@ -97,7 +103,7 @@ export async function resolveStream(dramaId: string, episode: number): Promise<R
     }
     try {
       const res = await fetch(
-        `/api/stream?drama_id=${encodeURIComponent(dramaId)}&episode=${episode}`
+        `/api/stream?drama_id=${encodeURIComponent(dramaId)}&episode=${episode}${src ? `&src=${src}` : ""}`
       );
       const data: any = await res.json().catch(() => null);
       if (

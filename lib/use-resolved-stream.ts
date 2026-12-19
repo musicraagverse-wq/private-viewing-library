@@ -43,6 +43,27 @@ export function prefetchStream(dramaId: string, episode: number) {
   resolveCached(dramaId, episode).catch(() => {});
 }
 
+/** Resolve the ChartDrama backup stream for one episode (player failover). */
+export function resolveBackupStream(dramaId: string, episode: number): Promise<ResolvedStream> {
+  const k = `${key(dramaId, episode)}:fd`;
+  const hit = cache.get(k);
+  if (hit && Date.now() - hit.at < TTL_MS) return Promise.resolve(hit.stream);
+  const pending = inflight.get(k);
+  if (pending) return pending;
+  const p = resolveStream(dramaId, episode, "finddrama")
+    .then((s) => {
+      cache.set(k, { stream: s, at: Date.now() });
+      inflight.delete(k);
+      return s;
+    })
+    .catch((e) => {
+      inflight.delete(k);
+      throw e;
+    });
+  inflight.set(k, p);
+  return p;
+}
+
 /**
  * Resolve a fresh stream URL for one episode (resolvable rows only).
  * Enabled=false leaves the state idle. Re-runs when drama/episode change;

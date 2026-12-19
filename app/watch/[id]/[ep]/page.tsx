@@ -30,6 +30,11 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
   // are sparse/expired), and no stored URL is passed down — the client
   // resolves a fresh stream at watch time.
   const vsMapped = isVibeShortMapped(drama.alt_source) || isFindDramaMapped(drama.alt_source);
+  // ChartDrama backup layer: attached behind a different primary source
+  // (direct URLs, AnyDrama or VibeShort) — fail over when the primary dies.
+  const hasBackup =
+    isFindDramaMapped(drama.alt_source) &&
+    (isVibeShortMapped(drama.alt_source) || isResolvableSource(drama.source) || urls.length > 0);
   const resolvable =
     (isResolvableSource(drama.source) || vsMapped) &&
     Object.keys(episodeIds).length > 0;
@@ -131,6 +136,7 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
         upNext={upNext}
         source={drama.source}
         vsMapped={vsMapped}
+        hasBackup={hasBackup}
         episodeIds={resolvable ? episodeIds : null}
         genres={canonGenreNames}
         tropes={canonTropeNames}

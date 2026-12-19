@@ -10,18 +10,63 @@ const VIBESHORT_API = "https://vibeshort.org/api";
 const CHARTDRAMA_API = "https://chartdrama.com/api";
 const UPSTREAM_TIMEOUT_MS = 8000;
 
+function ok(url: string, format: "hls" | "mp4", expiresAt: string | null = null, subtitles: { lang: string }[] = []) {
+  const out = NextResponse.json({ url, format, expiresAt, subtitles });
+  out.headers.set("Cache-Control", "no-store");
+  return out;
+}
+
+/**
+ * Resolve one episode from ChartDrama's episodes API. The ChartDrama drama
+ * id comes only from the row's stored finddrama:{id} marker. Some sources
+ * return relative proxy paths (e.g. /api/finddrama-hls/…) — resolve them
+ * against chartdrama.com. Returns null when ChartDrama can't serve it.
+ */
+async function resolveFindDrama(fdDramaId: string, episode: number): Promise<NextResponse | null> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${CHARTDRAMA_API}/drama/${fdDramaId}/episodes`, {
+        signal: controller.signal,
+        headers: { Accept: "application/json" },
+      });
+      if (res.status === 404) return null;
+      if (!res.ok) continue;
+      const data: any = await res.json().catch(() => null);
+      const items = Array.isArray(data?.items) ? data.items : [];
+      const entry =
+        items.find((e: any) => e && Number(e.ep) === episode) ?? items[episode - 1];
+      const rawUrl = entry && typeof entry.url === "string" ? entry.url : null;
+      if (!rawUrl) return null;
+      const url = rawUrl.startsWith("/") ? `https://chartdrama.com${rawUrl}` : rawUrl;
+      return ok(url, url.includes(".m3u8") ? "hls" : "mp4");
+    } catch {
+      // fall through to retry
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
 /**
  * Resolve a fresh stream URL at watch time.
- * GET /api/stream?drama_id=<id>&episode=<n>
+ * GET /api/stream?drama_id=<id>&episode=<n>[&src=finddrama]
  *
- * Open-proxy guard: the episodeId comes ONLY from the drama's stored
- * episode_ids map — the client sends drama_id + episode number, never a
- * raw episodeId, so only stored episodeIds can ever be resolved.
+ * Open-proxy guard: episode identifiers come ONLY from the drama's stored
+ * episode_ids map / alt_source markers — the client sends drama_id +
+ * episode number, never a raw upstream id.
+ *
+ * src=finddrama forces the ChartDrama backup layer (player failover when
+ * a primary stream dies). Without it, primary resolution runs first and
+ * ChartDrama is tried server-side only when the primary fails.
  */
 export async function GET(req: NextRequest) {
   const dramaId = req.nextUrl.searchParams.get("drama_id");
   const epRaw = req.nextUrl.searchParams.get("episode");
   const episode = epRaw ? parseInt(epRaw, 10) : NaN;
+  const wantFindDrama = req.nextUrl.searchParams.get("src") === "finddrama";
   if (!dramaId || !Number.isFinite(episode) || episode < 1) {
     return NextResponse.json({ error: "drama_id and episode required" }, { status: 400 });
   }
@@ -35,8 +80,30 @@ export async function GET(req: NextRequest) {
   if (!drama) {
     return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
   }
-  const episodeId = parseEpisodeIds(drama.episode_ids)[String(episode)];
+
+  const fdDramaId = parseFindDramaMarker(drama.alt_source);
+  const episodeIds = parseEpisodeIds(drama.episode_ids);
+  const maxEp = Math.max(drama.episode_count ?? 0, Object.keys(episodeIds).length);
+
+  if (wantFindDrama) {
+    if (!fdDramaId || (maxEp > 0 && episode > maxEp)) {
+      return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
+    }
+    const fd = await resolveFindDrama(fdDramaId, episode);
+    return (
+      fd ??
+      NextResponse.json({ error: "upstream_unavailable", retryable: true }, { status: 504 })
+    );
+  }
+
+  const episodeId = episodeIds[String(episode)];
   if (!episodeId) {
+    // No stored episode map: a ChartDrama-primary row without a map can
+    // still resolve via its marker (bounded by the stored episode count).
+    if (fdDramaId && (maxEp === 0 || episode <= maxEp)) {
+      const fd = await resolveFindDrama(fdDramaId, episode);
+      if (fd) return fd;
+    }
     return NextResponse.json({ error: "not_resolvable" }, { status: 404 });
   }
 
@@ -80,19 +147,17 @@ export async function GET(req: NextRequest) {
             url = decodeURIComponent(rawUrl.slice(innerAt + 4));
           } catch {}
         }
-        const out = NextResponse.json({
-          url,
-          format: "hls",
-          expiresAt: null,
-          subtitles: [],
-        });
-        out.headers.set("Cache-Control", "no-store");
-        return out;
+        return ok(url, "hls");
       } catch {
-        // fall through to retry / 504
+        // fall through to retry / fallback
       } finally {
         clearTimeout(timer);
       }
+    }
+    // Primary (VibeShort) failed — ChartDrama backup layer, when attached.
+    if (fdDramaId) {
+      const fd = await resolveFindDrama(fdDramaId, episode);
+      if (fd) return fd;
     }
     return NextResponse.json(
       { error: "upstream_unavailable", retryable: true },
@@ -100,56 +165,12 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // ChartDrama/FindDrama fallback rows: episodeId is the ChartDrama drama
-  // id; fetch its episode list and return this episode's stream. Some
-  // sources return relative proxy paths (e.g. /api/finddrama-hls/…) —
-  // resolve them against chartdrama.com.
-  const fdDramaId = parseFindDramaMarker(drama.alt_source);
-  if (fdDramaId) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
-      try {
-        const res = await fetch(`${CHARTDRAMA_API}/drama/${fdDramaId}/episodes`, {
-          signal: controller.signal,
-          headers: { Accept: "application/json" },
-        });
-        if (res.status === 404) {
-          return NextResponse.json(
-            { error: "episode_unavailable", retryable: false },
-            { status: 404 }
-          );
-        }
-        if (!res.ok) continue;
-        const data: any = await res.json().catch(() => null);
-        const items = Array.isArray(data?.items) ? data.items : [];
-        const entry =
-          items.find((e: any) => e && Number(e.ep) === episode) ?? items[episode - 1];
-        const rawUrl = entry && typeof entry.url === "string" ? entry.url : null;
-        if (!rawUrl) {
-          return NextResponse.json(
-            { error: "episode_unavailable", retryable: false },
-            { status: 404 }
-          );
-        }
-        const url = rawUrl.startsWith("/") ? `https://chartdrama.com${rawUrl}` : rawUrl;
-        const out = NextResponse.json({
-          url,
-          format: url.includes(".m3u8") ? "hls" : "mp4",
-          expiresAt: null,
-          subtitles: [],
-        });
-        out.headers.set("Cache-Control", "no-store");
-        return out;
-      } catch {
-        // fall through to retry / 504
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-    return NextResponse.json(
-      { error: "upstream_unavailable", retryable: true },
-      { status: 504 }
+  // ChartDrama-primary rows (recovered/new titles): marker + episode map.
+  if (fdDramaId && !isResolvableSource(drama.source)) {
+    const fd = await resolveFindDrama(fdDramaId, episode);
+    return (
+      fd ??
+      NextResponse.json({ error: "upstream_unavailable", retryable: true }, { status: 504 })
     );
   }
 
@@ -170,22 +191,12 @@ export async function GET(req: NextRequest) {
         { status: 404 }
       );
     }
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: "upstream_unavailable", retryable: true },
-        { status: 502 }
-      );
-    }
+    if (!res.ok) throw new Error("upstream");
     const data: any = await res.json().catch(() => null);
     const url = data && typeof data.url === "string" ? data.url : null;
     const format =
       data && (data.format === "hls" || data.format === "mp4") ? data.format : null;
-    if (!url || !format) {
-      return NextResponse.json(
-        { error: "upstream_unavailable", retryable: true },
-        { status: 502 }
-      );
-    }
+    if (!url || !format) throw new Error("upstream");
     // Subtitle tracks for this episode (lang codes only — the SRT itself is
     // resolved fresh per language by /api/subtitle, so an expired subtitle
     // URL can never leak into the player).
@@ -194,10 +205,13 @@ export async function GET(req: NextRequest) {
           .filter((s: any) => s && typeof s.lang === "string" && s.lang)
           .map((s: any) => ({ lang: s.lang }))
       : [];
-    const out = NextResponse.json({ url, format, expiresAt: data.expiresAt ?? null, subtitles });
-    out.headers.set("Cache-Control", "no-store");
-    return out;
+    return ok(url, format, data.expiresAt ?? null, subtitles);
   } catch {
+    // Primary (AnyDrama/DramaDb) failed — ChartDrama backup layer.
+    if (fdDramaId) {
+      const fd = await resolveFindDrama(fdDramaId, episode);
+      if (fd) return fd;
+    }
     return NextResponse.json(
       { error: "upstream_unavailable", retryable: true },
       { status: 504 }

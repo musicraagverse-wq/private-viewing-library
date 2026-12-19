@@ -7,7 +7,8 @@ import Player from "@/components/Player";
 import { useMiniPlayer } from "@/components/MiniPlayer";
 import StreamErrorCard from "@/components/StreamErrorCard";
 import { isResolvableSource } from "@/lib/stream";
-import { prefetchStream, useResolvedStream } from "@/lib/use-resolved-stream";
+import { prefetchStream, resolveBackupStream, useResolvedStream } from "@/lib/use-resolved-stream";
+import type { ResolvedStream } from "@/lib/stream";
 import { Poster } from "@/components/DramaCard";
 import PlatformMark from "@/components/PlatformMark";
 
@@ -32,6 +33,7 @@ export default function WatchClient({
   upNext,
   source,
   vsMapped,
+  hasBackup,
   episodeIds,
   genres,
   tropes,
@@ -57,6 +59,9 @@ export default function WatchClient({
   source: string | null;
   /** True for VibeShort-mapped rows (fresh stream resolved via /api/stream). */
   vsMapped?: boolean;
+  /** True when a ChartDrama backup stream is attached behind the primary
+   *  source — playback fails over to it if the primary dies. */
+  hasBackup?: boolean;
   /** Parsed episode_ids map, or null when the row has none. */
   episodeIds: Record<string, number> | null;
   genres: string[];
@@ -129,8 +134,27 @@ export default function WatchClient({
   const onSnapshot = useCallback((s: { position: number; playing: boolean; ended: boolean }) => {
     snapshotRef.current = s;
   }, []);
-  const currentUrl = resolvable && stream ? stream.url : videoUrl;
-  const currentFormat = resolvable && stream ? stream.format : undefined;
+  // ChartDrama backup failover: when the primary stream fails fatally
+  // (or resolution errors out), resolve the backup once and swap to it.
+  const [backup, setBackup] = useState<ResolvedStream | null>(null);
+  const backupTriedRef = useRef(false);
+  useEffect(() => {
+    backupTriedRef.current = false;
+    setBackup(null);
+  }, [dramaId, episode]);
+  const tryBackup = useCallback(() => {
+    if (!hasBackup || backupTriedRef.current) return;
+    backupTriedRef.current = true;
+    resolveBackupStream(dramaId, episode)
+      .then((s) => setBackup(s))
+      .catch(() => {});
+  }, [hasBackup, dramaId, episode]);
+  useEffect(() => {
+    if (status === "error" && error && error.code !== "not_resolvable") tryBackup();
+  }, [status, error, tryBackup]);
+
+  const currentUrl = backup ? backup.url : resolvable && stream ? stream.url : videoUrl;
+  const currentFormat = backup ? backup.format : resolvable && stream ? stream.format : undefined;
   const openMini = useCallback(() => {
     if (!currentUrl) return;
     const s = snapshotRef.current;
@@ -187,7 +211,7 @@ export default function WatchClient({
 
   // Legacy path: stored URLs / Dailymotion — unchanged for all 88k legacy rows.
   const legacyArea = videoUrl ? (
-    <Player dramaId={dramaId} episode={episode} totalEps={totalEps} videoUrl={videoUrl} posterUrl={posterUrl} resumeAt={resumeAt} onEnded={onEnded} onNavigate={onNavigate} onTheaterChange={setTheater} onSnapshot={onSnapshot} onPopOut={onPopOut} fullWidthBar />
+    <Player dramaId={dramaId} episode={episode} totalEps={totalEps} videoUrl={videoUrl} posterUrl={posterUrl} resumeAt={resumeAt} onEnded={onEnded} onNavigate={onNavigate} onTheaterChange={setTheater} onSnapshot={onSnapshot} onPopOut={onPopOut} onFatalError={tryBackup} fullWidthBar />
   ) : dmHidden ? (
     <div className="rounded-xl bg-card p-10 text-center">
       <p className="text-lg font-extrabold text-text">Only on Dailymotion</p>
@@ -235,6 +259,7 @@ export default function WatchClient({
         onTheaterChange={setTheater}
         onSnapshot={onSnapshot}
         onPopOut={onPopOut}
+        onFatalError={tryBackup}
         fullWidthBar
       />
     ) : status === "error" && error ? (
@@ -288,6 +313,22 @@ export default function WatchClient({
         Replay episode {episode}
       </button>
     </div>
+  ) : backup ? (
+    <Player
+      dramaId={dramaId}
+      episode={episode}
+      totalEps={totalEps}
+      videoUrl={backup.url}
+      format={backup.format}
+      posterUrl={posterUrl}
+      resumeAt={resumeAt}
+      onEnded={onEnded}
+      onNavigate={onNavigate}
+      onTheaterChange={setTheater}
+      onSnapshot={onSnapshot}
+      onPopOut={onPopOut}
+      fullWidthBar
+    />
   ) : resolvable ? (
     resolveArea
   ) : (

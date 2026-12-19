@@ -126,6 +126,7 @@ export default function Player({
   fullWidthBar,
   onSnapshot,
   onPopOut,
+  onFatalError,
 }: {
   dramaId: string;
   episode: number;
@@ -140,6 +141,9 @@ export default function Player({
   onEnded: () => void;
   onNavigate: (ep: number) => void;
   onClose?: () => void;
+  /** Fired once per source when playback fails fatally (dead stream) —
+   *  the watch page uses it to fail over to a backup source. */
+  onFatalError?: () => void;
   /** Theater mode hides the sidebar (the player is already full-height). */
   onTheaterChange?: (theater: boolean) => void;
   /** Watch page only: the control bar spans the full player-column width
@@ -283,6 +287,15 @@ export default function Player({
 
     let hls: Hls | null = null;
     let cancelled = false;
+    let fatalFired = false;
+    const fireFatal = () => {
+      if (!fatalFired && !cancelled) {
+        fatalFired = true;
+        onFatalError?.();
+      }
+    };
+    const onVideoError = () => fireFatal();
+    video.addEventListener("error", onVideoError);
     // Format comes from the resolver when available — never sniff alone:
     // proxied HLS streams have extensionless URLs that native playback can't play.
     const isHls = format === "hls" || videoUrl.includes(".m3u8");
@@ -307,6 +320,9 @@ export default function Player({
             hls.on(Hls.Events.MANIFEST_PARSED, () => {
               video.play().catch(() => {});
             });
+            hls.on(Hls.Events.ERROR, (_evt, data) => {
+              if (data.fatal) fireFatal();
+            });
           } else {
             video.src = videoUrl;
             video.load();
@@ -327,6 +343,7 @@ export default function Player({
     pokeControls();
     return () => {
       cancelled = true;
+      video.removeEventListener("error", onVideoError);
       if (hideTimer.current) clearTimeout(hideTimer.current);
       hls?.destroy();
     };
