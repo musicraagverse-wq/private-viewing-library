@@ -396,12 +396,6 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           <StackedWordmark className="text-[17px]" />
         </Link>
 
-        {/* Desktop main nav */}
-        {theme === "youtube" && (
-          <div className="absolute left-1/2 top-1/2 hidden w-full max-w-md -translate-x-1/2 -translate-y-1/2 px-4 min-[1600px]:block">
-            <SearchBox />
-          </div>
-        )}
         {/* Desktop main nav — same content in every theme (Classic's);
             per-app styling/fonts come from CSS (.sd-navlink per theme). */}
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm font-semibold lg:flex">
@@ -440,12 +434,22 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           })}
         </nav>
 
+        {/* YouTube: search centered in the free space between nav and
+            utility (flex flow — can never overlap either side). */}
+        {theme === "youtube" && (
+          <div className="hidden min-w-0 flex-1 justify-center px-2 xl:flex">
+            <div className="w-full max-w-md [&_input]:w-full [&_input]:focus:w-full">
+              <SearchBox />
+            </div>
+          </div>
+        )}
+
         {/* Utility area */}
         <div className="ml-auto hidden items-center gap-1 md:flex">
           {theme !== "youtube" ? (
             <SearchBox />
           ) : (
-            <span className="min-[1600px]:hidden">
+            <span className="xl:hidden">
               <SearchBox />
             </span>
           )}
