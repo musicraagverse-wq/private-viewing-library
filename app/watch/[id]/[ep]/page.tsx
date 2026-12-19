@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getDrama, getProgress, getWatchedEpisodes, browseDramas, hideDailymotion } from "@/lib/db";
 import { canonicalizeTagList } from "@/lib/tag-mapping";
 import { parseEpisodeUrls, parseEpisodeIds, dailymotionId } from "@/lib/types";
-import { isResolvableSource, isVibeShortMapped } from "@/lib/stream";
+import { isResolvableSource, isVibeShortMapped, isFindDramaMapped } from "@/lib/stream";
 import WatchClient from "./WatchClient";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,7 @@ export default async function WatchPage({ params }: { params: { id: string; ep: 
   // VibeShort-mapped rows): episode count comes from the map (stored URLs
   // are sparse/expired), and no stored URL is passed down — the client
   // resolves a fresh stream at watch time.
-  const vsMapped = isVibeShortMapped(drama.alt_source);
+  const vsMapped = isVibeShortMapped(drama.alt_source) || isFindDramaMapped(drama.alt_source);
   const resolvable =
     (isResolvableSource(drama.source) || vsMapped) &&
     Object.keys(episodeIds).length > 0;

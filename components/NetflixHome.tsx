@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Poster } from "./Poster";
 import { SaveButtons, useSavedLists } from "./SavedLists";
 import { useProgress } from "./Progress";
-import { resolveStream, isResolvableSource, isVibeShortMapped } from "@/lib/stream";
+import { resolveStream, isResolvableSource, isVibeShortMapped, isFindDramaMapped } from "@/lib/stream";
 import type Hls from "hls.js";
 import { formatPlatform } from "@/lib/platforms";
 import { themeMeta, type SiteTheme } from "@/lib/theme";
@@ -582,7 +582,7 @@ function HeroPreview({
       if (cancelled) return;
       if (previewUrl) {
         attach(previewUrl.url, previewUrl.format);
-      } else if (isResolvableSource(hero.source) || isVibeShortMapped(hero.alt_source)) {
+      } else if (isResolvableSource(hero.source) || isVibeShortMapped(hero.alt_source) || isFindDramaMapped(hero.alt_source)) {
         resolveStream(hero.id, 1)
           .then((s) => attach(s.url, s.format))
           .catch(() => {});

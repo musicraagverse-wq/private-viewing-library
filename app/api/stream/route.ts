@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDrama } from "@/lib/db";
 import { parseEpisodeIds } from "@/lib/types";
-import { isResolvableSource, parseVibeShortMarker } from "@/lib/stream";
+import { isResolvableSource, parseVibeShortMarker, parseFindDramaMarker } from "@/lib/stream";
 
 export const dynamic = "force-dynamic";
 
 const PLAY_API = "https://api.any-drama.com/api/play";
 const VIBESHORT_API = "https://vibeshort.org/api";
+const CHARTDRAMA_API = "https://chartdrama.com/api";
 const UPSTREAM_TIMEOUT_MS = 8000;
 
 /**
@@ -82,6 +83,59 @@ export async function GET(req: NextRequest) {
         const out = NextResponse.json({
           url,
           format: "hls",
+          expiresAt: null,
+          subtitles: [],
+        });
+        out.headers.set("Cache-Control", "no-store");
+        return out;
+      } catch {
+        // fall through to retry / 504
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return NextResponse.json(
+      { error: "upstream_unavailable", retryable: true },
+      { status: 504 }
+    );
+  }
+
+  // ChartDrama/FindDrama fallback rows: episodeId is the ChartDrama drama
+  // id; fetch its episode list and return this episode's stream. Some
+  // sources return relative proxy paths (e.g. /api/finddrama-hls/…) —
+  // resolve them against chartdrama.com.
+  const fdDramaId = parseFindDramaMarker(drama.alt_source);
+  if (fdDramaId) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+      try {
+        const res = await fetch(`${CHARTDRAMA_API}/drama/${fdDramaId}/episodes`, {
+          signal: controller.signal,
+          headers: { Accept: "application/json" },
+        });
+        if (res.status === 404) {
+          return NextResponse.json(
+            { error: "episode_unavailable", retryable: false },
+            { status: 404 }
+          );
+        }
+        if (!res.ok) continue;
+        const data: any = await res.json().catch(() => null);
+        const items = Array.isArray(data?.items) ? data.items : [];
+        const entry =
+          items.find((e: any) => e && Number(e.ep) === episode) ?? items[episode - 1];
+        const rawUrl = entry && typeof entry.url === "string" ? entry.url : null;
+        if (!rawUrl) {
+          return NextResponse.json(
+            { error: "episode_unavailable", retryable: false },
+            { status: 404 }
+          );
+        }
+        const url = rawUrl.startsWith("/") ? `https://chartdrama.com${rawUrl}` : rawUrl;
+        const out = NextResponse.json({
+          url,
+          format: url.includes(".m3u8") ? "hls" : "mp4",
           expiresAt: null,
           subtitles: [],
         });

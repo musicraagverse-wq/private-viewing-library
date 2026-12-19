@@ -54,6 +54,26 @@ export function isVibeShortMapped(altSource: string | null | undefined): boolean
   return parseVibeShortMarker(altSource) != null;
 }
 
+/**
+ * ChartDrama/FindDrama fallback rows (2026-12-19): alt_source carries a
+ * "finddrama:{dramaId}" segment and episode_ids maps every episode to that
+ * ChartDrama drama id. /api/stream resolves the episode's stream from
+ * ChartDrama's episodes API at watch time (some sources return relative
+ * proxy paths, resolved against chartdrama.com). Segment-aware, coexists
+ * with a "dailymotion:..." last-resort segment.
+ */
+export function parseFindDramaMarker(
+  altSource: string | null | undefined
+): string | null {
+  if (!altSource) return null;
+  const m = altSource.match(/(?:^|\|)finddrama:(\d+)/);
+  return m ? m[1] : null;
+}
+
+export function isFindDramaMapped(altSource: string | null | undefined): boolean {
+  return parseFindDramaMarker(altSource) != null;
+}
+
 export class StreamResolveError extends Error {
   code: string;
   retryable: boolean;
