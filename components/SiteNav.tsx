@@ -398,7 +398,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
 
         {/* Desktop main nav */}
         {theme === "youtube" && (
-          <div className="absolute left-1/2 top-1/2 hidden w-full max-w-xl -translate-x-1/2 -translate-y-1/2 px-4 xl:block">
+          <div className="absolute left-1/2 top-1/2 hidden w-full max-w-md -translate-x-1/2 -translate-y-1/2 px-4 min-[1600px]:block">
             <SearchBox />
           </div>
         )}
@@ -413,7 +413,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
                 key={l.href + l.label}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`sd-navlink relative flex items-center gap-1.5 py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
+                className={`sd-navlink relative flex items-center gap-1.5 whitespace-nowrap py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
               >
                 {DIcon && <DIcon className="h-[16px] w-[16px]" />}
                 {l.label}
@@ -430,7 +430,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
                 key={l.href + l.label}
                 href={l.href}
                 aria-current={active ? "page" : undefined}
-                className={`sd-navlink relative flex items-center gap-1.5 py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
+                className={`sd-navlink relative flex items-center gap-1.5 whitespace-nowrap py-1 transition-colors ${active ? "sd-navlink-active text-text" : "text-muted hover:text-text"}`}
               >
                 {DIcon && <DIcon className="h-[16px] w-[16px]" />}
                 {l.label}
@@ -445,7 +445,7 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           {theme !== "youtube" ? (
             <SearchBox />
           ) : (
-            <span className="xl:hidden">
+            <span className="min-[1600px]:hidden">
               <SearchBox />
             </span>
           )}
