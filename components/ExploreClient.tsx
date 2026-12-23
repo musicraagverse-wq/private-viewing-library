@@ -102,6 +102,7 @@ export default function ExploreClient({
   topTropes,
   topGenres,
   watchedCount,
+  only,
 }: {
   genres: TagItem[];
   tropes: TagItem[];
@@ -116,6 +117,8 @@ export default function ExploreClient({
   topTropes: { name: string; score: number }[];
   topGenres: { name: string; score: number }[];
   watchedCount: number;
+  /** Dedicated /genres, /tropes, /platforms pages render one section only. */
+  only?: "genres" | "tropes" | "platforms";
 }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"count" | "az">("count");
@@ -201,7 +204,7 @@ export default function ExploreClient({
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search genres, tropes, platforms…"
+          placeholder={only ? `Search ${only}…` : "Search genres, tropes, platforms…"}
           className="min-w-56 flex-1 rounded-full border border-border bg-surface px-4 py-2.5 text-sm text-text placeholder:text-muted focus:border-primary focus:outline-none"
         />
         <div className="flex overflow-hidden rounded-full border border-border">
@@ -237,7 +240,7 @@ export default function ExploreClient({
       </div>
 
       {/* Your top tropes */}
-      {watchedCount >= 3 && (topTropes.length > 0 || topGenres.length > 0) && (
+      {!only && watchedCount >= 3 && (topTropes.length > 0 || topGenres.length > 0) && (
         <section>
           <h2 className="text-2xl font-bold">Your top tropes</h2>
           <p className="mb-4 mt-1 text-sm text-muted">
@@ -269,6 +272,7 @@ export default function ExploreClient({
       )}
 
       {/* Combine filters */}
+      {!only && (
       <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
         <h2 className="text-xl font-bold">Combine filters</h2>
         <p className="mb-4 mt-1 text-sm text-muted">
@@ -321,7 +325,9 @@ export default function ExploreClient({
           )}
         </div>
       </section>
+      )}
 
+      {(!only || only === "genres") && (
       <Section
         id="genres"
         title="Genres"
@@ -350,6 +356,9 @@ export default function ExploreClient({
         ))}
       />
 
+      )}
+
+      {(!only || only === "platforms") && (
       <Section
         id="platforms"
         title="Platforms"
@@ -387,6 +396,9 @@ export default function ExploreClient({
         })}
       />
 
+      )}
+
+      {(!only || only === "tropes") && (
       <Section
         id="tropes"
         title="Tropes"
@@ -414,6 +426,8 @@ export default function ExploreClient({
           </Link>
         ))}
       />
+
+      )}
 
       {q && gItems.length === 0 && tItems.length === 0 && pItems.length === 0 && (
         <p className="text-sm text-muted">

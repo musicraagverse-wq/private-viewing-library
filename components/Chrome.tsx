@@ -73,9 +73,9 @@ export default function Chrome({
                     <nav aria-label="Browse">
                       <p className="text-xs font-bold uppercase tracking-wider text-muted">Browse</p>
                       <ul className="mt-3 space-y-2 text-sm">
-                        <li><Link href="/explore#genres" className="text-text/80 hover:text-primary">Genres</Link></li>
-                        <li><Link href="/explore#tropes" className="text-text/80 hover:text-primary">Tropes</Link></li>
-                        <li><Link href="/explore#platforms" className="text-text/80 hover:text-primary">Platforms</Link></li>
+                        <li><Link href="/genres" className="text-text/80 hover:text-primary">Genres</Link></li>
+                        <li><Link href="/tropes" className="text-text/80 hover:text-primary">Tropes</Link></li>
+                        <li><Link href="/platforms" className="text-text/80 hover:text-primary">Platforms</Link></li>
                         <li><Link href="/actors" className="text-text/80 hover:text-primary">Actors</Link></li>
                       </ul>
                     </nav>

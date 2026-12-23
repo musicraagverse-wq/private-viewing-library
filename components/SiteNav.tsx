@@ -10,8 +10,8 @@ import StackedWordmark from "./BrandMark";
 
 export const MAIN_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/explore#tropes", label: "Tropes" },
-  { href: "/explore#platforms", label: "Platforms" },
+  { href: "/tropes", label: "Tropes" },
+  { href: "/platforms", label: "Platforms" },
   { href: "/top-imdb", label: "Top IMDb" },
   { href: "/new", label: "New" },
 ];
@@ -37,8 +37,8 @@ const DISNEY_ICONS: Record<string, (p: { className?: string }) => JSX.Element> =
 export const EXPLORE_LINKS = [
   { href: "/browse", label: "All Dramas", desc: "Filter the full catalog" },
   { href: "/subtitles", label: "With Subtitles", desc: "Titles with subtitle tracks" },
-  { href: "/explore#genres", label: "Genres", desc: "Romance, thriller, fantasy…" },
-  { href: "/explore#tropes", label: "Tropes", desc: "Story patterns you love" },
+  { href: "/genres", label: "Genres", desc: "Romance, thriller, fantasy…" },
+  { href: "/tropes", label: "Tropes", desc: "Story patterns you love" },
   { href: "/#moods", label: "Moods", desc: "Watch by how you feel" },
   { href: "/actors", label: "Actors", desc: "Browse by performer" },
   { href: "/#collections", label: "Collections", desc: "Curated by our editors" },
@@ -65,7 +65,8 @@ function ExploreDropdown({ pathname, hash }: { pathname: string; hash: string })
   }, []);
 
   const active =
-    (pathname === "/explore" && hash !== "#tropes" && hash !== "#platforms") ||
+    pathname === "/explore" ||
+    pathname === "/genres" ||
     pathname.startsWith("/genre/") ||
     EXPLORE_LINKS.some((l) => !l.href.includes("#") && isActive(pathname, l.href));
 

@@ -390,7 +390,7 @@ export default async function Home({
                 );
               })}
             </div>
-            <Link href="/explore#tropes" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+            <Link href="/tropes" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
               View all {CANONICAL_TROPES.length} tropes →
             </Link>
           </section>
@@ -413,7 +413,7 @@ export default async function Home({
                 );
               })}
             </div>
-            <Link href="/explore#genres" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
+            <Link href="/genres" className="mt-3 inline-block text-sm font-semibold text-primary hover:underline">
               View all {CANONICAL_GENRES.length} genres →
             </Link>
           </section>
