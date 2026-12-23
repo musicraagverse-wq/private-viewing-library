@@ -156,6 +156,12 @@ export default function Player({
   onPopOut?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // CORS fallback: some stream CDNs send no Access-Control-Allow-Origin,
+  // so hls.js dies fatally in the browser even though the stream is alive.
+  // First fatal error reloads through our /api/hls proxy; only a second
+  // fatal failure is reported as a dead stream.
+  const [proxied, setProxied] = useState(false);
+  useEffect(() => setProxied(false), [videoUrl]);
   const boxRef = useRef<HTMLDivElement>(null);
   const savedRef = useRef(0);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -289,7 +295,12 @@ export default function Player({
     let cancelled = false;
     let fatalFired = false;
     const fireFatal = () => {
-      if (!fatalFired && !cancelled) {
+      if (cancelled) return;
+      if (!proxied && (format === "hls" || videoUrl.includes(".m3u8"))) {
+        setProxied(true);
+        return;
+      }
+      if (!fatalFired) {
         fatalFired = true;
         onFatalError?.();
       }
@@ -315,7 +326,7 @@ export default function Player({
               maxMaxBufferLength: 60,
               enableWorker: true,
             });
-            hls.loadSource(videoUrl);
+            hls.loadSource(proxied ? `/api/hls?u=${encodeURIComponent(videoUrl)}` : videoUrl);
             hls.attachMedia(video);
             hls.on(Hls.Events.MANIFEST_PARSED, () => {
               video.play().catch(() => {});
@@ -348,7 +359,7 @@ export default function Player({
       hls?.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoUrl, format]);
+  }, [videoUrl, format, proxied]);
 
   // Save progress periodically while playing
   useEffect(() => {

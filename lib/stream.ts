@@ -97,6 +97,7 @@ export async function resolveStream(
   src?: "finddrama"
 ): Promise<ResolvedStream> {
   let last: StreamResolveError = new StreamResolveError("upstream_unavailable", true);
+  let finddramaId: string | null = null;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     if (attempt > 0) {
       await new Promise((r) => setTimeout(r, BACKOFF_MS[attempt] ?? 8000));
@@ -119,6 +120,7 @@ export async function resolveStream(
           : [];
         return { url: data.url, format: data.format, expiresAt: data.expiresAt ?? null, subtitles };
       }
+      if (typeof data?.finddramaId === "string") finddramaId = data.finddramaId;
       const code = typeof data?.error === "string" ? data.error : "upstream_unavailable";
       const retryable = data?.retryable === true;
       last = new StreamResolveError(code, retryable);
@@ -127,5 +129,43 @@ export async function resolveStream(
       last = new StreamResolveError("upstream_unavailable", true);
     }
   }
+  // Server-side resolve failed (ChartDrama's Cloudflare blocks datacenter
+  // egress even with a browser UA — 2026-12-23). The viewer's own browser
+  // is a residential client ChartDrama accepts, and its API sends CORS
+  // headers echoing our origin, so resolve directly from here as the
+  // last resort before showing the error card.
+  if (finddramaId) {
+    const direct = await resolveChartDramaDirect(finddramaId, episode);
+    if (direct) return direct;
+  }
   throw last;
+}
+
+/** Direct browser→ChartDrama episode resolve (see resolveStream). */
+async function resolveChartDramaDirect(
+  fdDramaId: string,
+  episode: number
+): Promise<ResolvedStream | null> {
+  try {
+    const res = await fetch(
+      `https://chartdrama.com/api/drama/${encodeURIComponent(fdDramaId)}/episodes`,
+      { headers: { Accept: "application/json" } }
+    );
+    if (!res.ok) return null;
+    const data: any = await res.json().catch(() => null);
+    const items = Array.isArray(data?.items) ? data.items : [];
+    const entry =
+      items.find((e: any) => e && Number(e.ep) === episode) ?? items[episode - 1];
+    const rawUrl = entry && typeof entry.url === "string" ? entry.url : null;
+    if (!rawUrl) return null;
+    const url = rawUrl.startsWith("/") ? `https://chartdrama.com${rawUrl}` : rawUrl;
+    return {
+      url,
+      format: url.includes(".m3u8") ? "hls" : "mp4",
+      expiresAt: null,
+      subtitles: [],
+    };
+  } catch {
+    return null;
+  }
 }

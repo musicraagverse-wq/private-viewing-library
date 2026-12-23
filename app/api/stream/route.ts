@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     const fd = await resolveFindDrama(fdDramaId, episode);
     return (
       fd ??
-      NextResponse.json({ error: "upstream_unavailable", retryable: true }, { status: 504 })
+      NextResponse.json({ error: "upstream_unavailable", retryable: true, finddramaId: fdDramaId }, { status: 504 })
     );
   }
 
@@ -175,7 +175,7 @@ export async function GET(req: NextRequest) {
       if (fd) return fd;
     }
     return NextResponse.json(
-      { error: "upstream_unavailable", retryable: true },
+      { error: "upstream_unavailable", retryable: true, finddramaId: fdDramaId },
       { status: 504 }
     );
   }
@@ -185,7 +185,7 @@ export async function GET(req: NextRequest) {
     const fd = await resolveFindDrama(fdDramaId, episode);
     return (
       fd ??
-      NextResponse.json({ error: "upstream_unavailable", retryable: true }, { status: 504 })
+      NextResponse.json({ error: "upstream_unavailable", retryable: true, finddramaId: fdDramaId }, { status: 504 })
     );
   }
 
@@ -233,7 +233,7 @@ export async function GET(req: NextRequest) {
       if (fd) return fd;
     }
     return NextResponse.json(
-      { error: "upstream_unavailable", retryable: true },
+      { error: "upstream_unavailable", retryable: true, finddramaId: fdDramaId },
       { status: 504 }
     );
   } finally {
