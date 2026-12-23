@@ -9,6 +9,11 @@ const PLAY_API = "https://api.any-drama.com/api/play";
 const VIBESHORT_API = "https://vibeshort.org/api";
 const CHARTDRAMA_API = "https://chartdrama.com/api";
 const UPSTREAM_TIMEOUT_MS = 8000;
+// ChartDrama's Cloudflare now 403s the default fetch/curl user-agent
+// (verified 2026-12-23: no-UA 403, browser UA 200) — every upstream
+// resolve must present as a browser or playback dies with 504s.
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 function ok(url: string, format: "hls" | "mp4", expiresAt: string | null = null, subtitles: { lang: string }[] = []) {
   const out = NextResponse.json({ url, format, expiresAt, subtitles });
@@ -29,7 +34,7 @@ async function resolveFindDrama(fdDramaId: string, episode: number): Promise<Nex
     try {
       const res = await fetch(`${CHARTDRAMA_API}/drama/${fdDramaId}/episodes`, {
         signal: controller.signal,
-        headers: { Accept: "application/json" },
+        headers: { Accept: "application/json", "User-Agent": BROWSER_UA, Referer: "https://chartdrama.com/" },
       });
       if (res.status === 404) return null;
       if (!res.ok) continue;
@@ -119,7 +124,7 @@ export async function GET(req: NextRequest) {
       try {
         const res = await fetch(
           `${VIBESHORT_API}/${vsPlatform}/detail/${episodeId}?lang=en`,
-          { signal: controller.signal, headers: { Accept: "application/json" } }
+          { signal: controller.signal, headers: { Accept: "application/json", "User-Agent": BROWSER_UA } }
         );
         if (res.status === 404) {
           // Primary gone upstream — exactly when the ChartDrama backup
@@ -193,7 +198,7 @@ export async function GET(req: NextRequest) {
   try {
     const res = await fetch(`${PLAY_API}/${episodeId}`, {
       signal: controller.signal,
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", "User-Agent": BROWSER_UA },
     });
     if (res.status === 404) {
       // Primary gone upstream — try the ChartDrama backup layer first.
