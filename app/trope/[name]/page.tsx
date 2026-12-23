@@ -23,7 +23,7 @@ export default async function TropePage({
   if (!resolved) notFound();
   const trope = resolved.canonical;
   const page = Math.max(1, parseInt(searchParams.page ?? "1", 10) || 1);
-  const { dramas, total } = await browseByTrope(trope, page, PER_PAGE, hideDailymotion());
+  const { dramas, total, watchable } = await browseByTrope(trope, page, PER_PAGE, hideDailymotion());
 
   // Unknown labels with no dramas 404; known catalogue labels with no
   // dramas yet (e.g. new VerticalShorts labels) show an empty state.
@@ -34,7 +34,16 @@ export default async function TropePage({
       <div>
         <Link href="/explore" className="text-sm text-muted hover:text-primary">← Explore</Link>
         <h1 className="mt-2 text-3xl font-bold">{trope}</h1>
-        <p className="mt-1 text-sm text-muted">{total.toLocaleString()} titles</p>
+        <p className="mt-1 text-sm text-muted">
+          {watchable.toLocaleString()} watchable
+          {total > watchable ? ` · ${total.toLocaleString()} total in library` : ""}
+        </p>
+        <Link
+          href={`/browse?trope=${encodeURIComponent(trope)}&videos=1`}
+          className="mt-2 inline-block text-sm font-semibold text-primary hover:underline"
+        >
+          Combine with other filters →
+        </Link>
       </div>
       {total === 0 ? (
         <p className="text-sm text-muted">

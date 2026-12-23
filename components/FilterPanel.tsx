@@ -47,17 +47,36 @@ export default function FilterPanel({ options }: { options: FilterOptions }) {
 
   const get = (key: string) => searchParams.get(key) ?? "";
 
-  const chips: { key: string; label: string }[] = [];
-  if (get("genre")) chips.push({ key: "genre", label: `Genre: ${get("genre")}` });
-  if (get("trope")) chips.push({ key: "trope", label: `Trope: ${get("trope")}` });
-  if (get("platform")) chips.push({ key: "platform", label: `Platform: ${get("platform")}` });
+  // Multi-select groups: comma-separated in the URL, OR within a group.
+  const addTo = (key: string, value: string) => {
+    if (!value) return;
+    const current = get(key).split(",").map((s) => s.trim()).filter(Boolean);
+    if (!current.includes(value)) current.push(value);
+    set(key, current.slice(0, 6).join(","));
+  };
+  const removeFrom = (key: string, value: string) => {
+    const current = get(key)
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s && s !== value);
+    set(key, current.join(","));
+  };
+
+  const chips: { key: string; label: string; value?: string }[] = [];
+  for (const v of get("genre").split(",").map((s) => s.trim()).filter(Boolean))
+    chips.push({ key: "genre", value: v, label: `Genre: ${v}` });
+  for (const v of get("trope").split(",").map((s) => s.trim()).filter(Boolean))
+    chips.push({ key: "trope", value: v, label: `Trope: ${v}` });
+  for (const v of get("platform").split(",").map((s) => s.trim()).filter(Boolean))
+    chips.push({ key: "platform", value: v, label: `Platform: ${v}` });
   if (get("minRating") && get("minRating") !== "0") chips.push({ key: "minRating", label: `${get("minRating")}+ stars` });
   if (get("ep")) chips.push({ key: "ep", label: LENGTH_OPTIONS.find((o) => o.value === get("ep"))?.label ?? get("ep") });
   if (get("videos") === "1") chips.push({ key: "videos", label: "Watchable only" });
   if (get("subtitles") === "1") chips.push({ key: "subtitles", label: "With subtitles" });
   if (get("q")) chips.push({ key: "q", label: `"${get("q")}"` });
 
-  const clearOne = (key: string) => set(key, "");
+  const clearOne = (c: { key: string; value?: string }) =>
+    c.value ? removeFrom(c.key, c.value) : set(c.key, "");
   const clearAll = () => router.push("/browse");
 
   return (
@@ -73,13 +92,13 @@ export default function FilterPanel({ options }: { options: FilterOptions }) {
           </span>
         </summary>
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <FilterFields get={get} set={set} options={options} />
+          <FilterFields get={get} set={set} addTo={addTo} options={options} />
         </div>
       </details>
 
       {/* Desktop: always visible */}
       <div className="hidden grid-cols-3 gap-4 lg:grid xl:grid-cols-6">
-        <FilterFields get={get} set={set} options={options} />
+        <FilterFields get={get} set={set} addTo={addTo} options={options} />
       </div>
 
       {/* Active chips */}
@@ -87,8 +106,8 @@ export default function FilterPanel({ options }: { options: FilterOptions }) {
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
           {chips.map((c) => (
             <button
-              key={c.key}
-              onClick={() => clearOne(c.key)}
+              key={`${c.key}:${c.value ?? c.label}`}
+              onClick={() => clearOne(c)}
               aria-label={`Remove filter ${c.label}`}
               className="flex items-center gap-1.5 rounded-full bg-primary/15 px-3 py-1.5 text-xs font-semibold text-primary transition hover:bg-primary/25"
             >
@@ -108,12 +127,16 @@ export default function FilterPanel({ options }: { options: FilterOptions }) {
 function FilterFields({
   get,
   set,
+  addTo,
   options,
 }: {
   get: (k: string) => string;
   set: (k: string, v: string) => void;
+  addTo: (k: string, v: string) => void;
   options: FilterOptions;
 }) {
+  const picked = (key: string) =>
+    get(key).split(",").map((x) => x.trim()).filter(Boolean);
   const videos = get("videos") === "1";
   const subtitles = get("subtitles") === "1";
   const sort = get("sort") || "newest";
@@ -121,27 +144,27 @@ function FilterFields({
     <>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-muted">Genre</span>
-        <select value={get("genre")} onChange={(e) => set("genre", e.target.value)} className={selectCls}>
-          <option value="">All genres</option>
-          {options.genres.map((g) => (
+        <select value="" onChange={(e) => addTo("genre", e.target.value)} className={selectCls}>
+          <option value="">Add genre…</option>
+          {options.genres.filter((g) => !picked("genre").includes(g.genre)).map((g) => (
             <option key={g.genre} value={g.genre}>{g.genre} ({g.c.toLocaleString()})</option>
           ))}
         </select>
       </label>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-muted">Trope</span>
-        <select value={get("trope")} onChange={(e) => set("trope", e.target.value)} className={selectCls}>
-          <option value="">All tropes</option>
-          {options.tropes.map((t) => (
+        <select value="" onChange={(e) => addTo("trope", e.target.value)} className={selectCls}>
+          <option value="">Add trope…</option>
+          {options.tropes.filter((t) => !picked("trope").includes(t.trope)).map((t) => (
             <option key={t.trope} value={t.trope}>{t.trope} ({t.c.toLocaleString()})</option>
           ))}
         </select>
       </label>
       <label className="block">
         <span className="mb-1 block text-xs font-semibold text-muted">Platform</span>
-        <select value={get("platform")} onChange={(e) => set("platform", e.target.value)} className={selectCls}>
-          <option value="">All platforms</option>
-          {options.platforms.map((p) => (
+        <select value="" onChange={(e) => addTo("platform", e.target.value)} className={selectCls}>
+          <option value="">Add platform…</option>
+          {options.platforms.filter((p) => !picked("platform").includes(p.platform)).map((p) => (
             <option key={p.platform} value={p.platform}>{p.platform}</option>
           ))}
         </select>

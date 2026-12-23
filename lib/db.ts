@@ -30,8 +30,8 @@ const THUMB_OK_D = `(d.poster_url IS NOT NULL AND d.poster_url != '')`;
 
 /** Cache for heavy taxonomy aggregations — recomputed at most once an hour. */
 function cached<T>(key: string, fn: () => Promise<T>): () => Promise<T> {
-  // v5: search gained trigram fuzzy matching + relevance ranking (2026-12-19).
-  return unstable_cache(fn, ["db-v5", key], { revalidate: 3600, tags: [`db:${key}`] });
+  // v6: Explore counts are watchable-only; tag/platform pages playable-first (2026-12-23).
+  return unstable_cache(fn, ["db-v6", key], { revalidate: 3600, tags: [`db:${key}`] });
 }
 
 /** Slim column list for tile/card listings — never fetch episode_urls/synopsis/cast_data per tile. */
@@ -144,15 +144,18 @@ export async function getDuplicatesOf(
   })();
 }
 
+/** Platform counts are WATCHABLE titles only (has_videos = 1) — the number
+ *  on a chip is the number that actually plays (2026-12-23). */
 export async function getPlatforms(hideDm = false): Promise<{ platform: string; c: number }[]> {
   return cached(`platforms:${hideDm ? 1 : 0}`, async (): Promise<{ platform: string; c: number }[]> => {
   const where = hideDm
-    ? `COALESCE(is_duplicate,0) = 0 AND platform IS NOT NULL AND platform != '' AND ${NO_DM}`
-    : `COALESCE(is_duplicate,0) = 0 AND platform IS NOT NULL AND platform != ''`;
-  return (await sql.query(
+    ? `COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND platform IS NOT NULL AND platform != '' AND ${NO_DM}`
+    : `COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND platform IS NOT NULL AND platform != ''`;
+  const rows = (await sql.query(
     `SELECT platform, COUNT(*) AS c FROM dramas WHERE ${where} GROUP BY platform ORDER BY c DESC`,
     []
-  )) as { platform: string; c: number }[];
+  )) as { platform: string; c: string }[];
+  return rows.map((r) => ({ platform: r.platform, c: Number(r.c) }));
   })();
 }
 
@@ -378,9 +381,10 @@ async function getTagCounts(hideDm = false): Promise<{
     genres: { genre: string; c: number }[];
     tropes: { trope: string; c: number }[];
   }> => {
+  // Watchable titles only — chip counts must match what actually plays.
   const where = hideDm
-    ? `COALESCE(is_duplicate,0) = 0 AND ${NO_DM} AND ((genres IS NOT NULL AND genres != '') OR (tropes IS NOT NULL AND tropes != ''))`
-    : `COALESCE(is_duplicate,0) = 0 AND ((genres IS NOT NULL AND genres != '') OR (tropes IS NOT NULL AND tropes != ''))`;
+    ? `COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND ${NO_DM} AND ((genres IS NOT NULL AND genres != '') OR (tropes IS NOT NULL AND tropes != ''))`
+    : `COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND ((genres IS NOT NULL AND genres != '') OR (tropes IS NOT NULL AND tropes != ''))`;
   const rows = (await sql.query(
     `SELECT genres, tropes FROM dramas WHERE ${where}`,
     []
@@ -434,14 +438,14 @@ async function browseByTag(
   page: number,
   perPage: number,
   hideDm = false
-): Promise<{ dramas: DramaRow[]; total: number }> {
+): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> {
   return cached(
     `bytag:${label}|${fallbackHome}|${page}|${perPage}|${hideDm ? 1 : 0}`,
-    async (): Promise<{ dramas: DramaRow[]; total: number }> => {
+    async (): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> => {
   const offset = (page - 1) * perPage;
   const resolved = resolveTag(label, fallbackHome);
   // Dropped (junk) labels are not browsable.
-  if (!resolved) return { dramas: [], total: 0 };
+  if (!resolved) return { dramas: [], total: 0, watchable: 0 };
   const rawLabels = rawLabelsFor(resolved.canonical);
   const params: (string | number)[] = [];
   const conds: string[] = [];
@@ -454,26 +458,154 @@ async function browseByTag(
   }
   const where = `COALESCE(is_duplicate,0) = 0${hideDm ? ` AND ${NO_DM}` : ""} AND (${conds.join(" OR ")})`;
   const [dramas, countRows] = await Promise.all([
+    // Playable titles first; unplayable ones stay reachable at the end.
     sql.query(
-      `SELECT ${CARD_COLS} FROM dramas WHERE ${where} ORDER BY scraped_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      `SELECT ${CARD_COLS} FROM dramas WHERE ${where} ORDER BY has_videos DESC, scraped_at DESC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, perPage, offset]
     ),
     sql.query(
-      `SELECT COUNT(*) AS c FROM dramas WHERE ${where}`,
+      `SELECT COUNT(*) AS c, COUNT(*) FILTER (WHERE has_videos = 1) AS w FROM dramas WHERE ${where}`,
       params
     ),
   ]);
-  return { dramas: dramas as DramaRow[], total: Number(countRows[0].c) };
+  return {
+    dramas: dramas as DramaRow[],
+    total: Number(countRows[0].c),
+    watchable: Number(countRows[0].w),
+  };
     }
   )();
 }
 
-export async function browseByGenre(genre: string, page: number, perPage: number, hideDm = false): Promise<{ dramas: DramaRow[]; total: number }> {
+export async function browseByGenre(genre: string, page: number, perPage: number, hideDm = false): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> {
   return browseByTag(genre, "genre", page, perPage, hideDm);
 }
 
-export async function browseByTrope(trope: string, page: number, perPage: number, hideDm = false): Promise<{ dramas: DramaRow[]; total: number }> {
+export async function browseByTrope(trope: string, page: number, perPage: number, hideDm = false): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> {
   return browseByTag(trope, "trope", page, perPage, hideDm);
+}
+
+/** One platform's catalogue, playable first (mirrors genre/trope pages). */
+export async function browseByPlatform(
+  platform: string,
+  page: number,
+  perPage: number,
+  hideDm = false
+): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> {
+  return cached(
+    `byplatform:${platform}|${page}|${perPage}|${hideDm ? 1 : 0}`,
+    async (): Promise<{ dramas: DramaRow[]; total: number; watchable: number }> => {
+      const offset = (page - 1) * perPage;
+      const where = `COALESCE(is_duplicate,0) = 0 AND platform = $1${hideDm ? ` AND ${NO_DM}` : ""}`;
+      const [dramas, countRows] = await Promise.all([
+        sql.query(
+          `SELECT ${CARD_COLS} FROM dramas WHERE ${where} ORDER BY has_videos DESC, scraped_at DESC LIMIT $2 OFFSET $3`,
+          [platform, perPage, offset]
+        ),
+        sql.query(
+          `SELECT COUNT(*) AS c, COUNT(*) FILTER (WHERE has_videos = 1) AS w FROM dramas WHERE ${where}`,
+          [platform]
+        ),
+      ]);
+      return {
+        dramas: dramas as DramaRow[],
+        total: Number((countRows as { c: string }[])[0]?.c ?? 0),
+        watchable: Number((countRows as { w: string }[])[0]?.w ?? 0),
+      };
+    }
+  )();
+}
+
+/**
+ * Poster art for Explore tiles: for each requested label, the poster of its
+ * highest-rated watchable drama. One scan of top-rated watchable posters,
+ * labels filled in JS — cached hourly with the rest of the taxonomy.
+ */
+export async function getExplorePosters(hideDm = false): Promise<{
+  genres: Record<string, string>;
+  tropes: Record<string, string>;
+  platforms: Record<string, string>;
+}> {
+  return cached(`explore-posters:${hideDm ? 1 : 0}`, async () => {
+    const rows = (await sql.query(
+      `SELECT poster_url, platform, genres, tropes FROM dramas
+       WHERE COALESCE(is_duplicate,0) = 0 AND has_videos = 1 AND ${THUMB_OK}
+         ${hideDm ? `AND ${NO_DM}` : ""}
+       ORDER BY imdb_wr DESC NULLS LAST, scraped_at DESC
+       LIMIT 4000`,
+      []
+    )) as { poster_url: string; platform: string | null; genres: string; tropes: string }[];
+    const genres: Record<string, string> = {};
+    const tropes: Record<string, string> = {};
+    const platforms: Record<string, string> = {};
+    for (const r of rows) {
+      if (r.platform && !platforms[r.platform]) platforms[r.platform] = r.poster_url;
+      for (const [col, fallbackHome] of [
+        ["genres", "genre"],
+        ["tropes", "trope"],
+      ] as const) {
+        try {
+          const arr = JSON.parse(r[col]);
+          if (!Array.isArray(arr)) continue;
+          for (const raw of arr) {
+            const resolved = resolveTag(String(raw), fallbackHome);
+            if (!resolved) continue;
+            const target = resolved.home === "genre" ? genres : tropes;
+            if (!target[resolved.canonical]) target[resolved.canonical] = r.poster_url;
+          }
+        } catch { /* skip */ }
+      }
+    }
+    return { genres, tropes, platforms };
+  })();
+}
+
+/**
+ * Harsh's most-watched tropes/genres from watch_progress, weighted by
+ * episodes watched. Empty until he has watched a few dramas.
+ */
+export async function getUserTopTags(limit = 8): Promise<{
+  tropes: { name: string; score: number }[];
+  genres: { name: string; score: number }[];
+  watched: number;
+}> {
+  try {
+    const rows = (await sql`
+      SELECT d.genres, d.tropes, w.episode
+      FROM watch_progress w JOIN dramas d ON d.id = w.drama_id
+      WHERE COALESCE(d.is_duplicate,0) = 0
+    `) as { genres: string; tropes: string; episode: number }[];
+    const gScore = new Map<string, number>();
+    const tScore = new Map<string, number>();
+    for (const r of rows) {
+      const weight = Math.max(1, Number(r.episode) || 1);
+      const seen = new Set<string>();
+      for (const [col, fallbackHome] of [
+        ["genres", "genre"],
+        ["tropes", "trope"],
+      ] as const) {
+        try {
+          const arr = JSON.parse(r[col]);
+          if (!Array.isArray(arr)) continue;
+          for (const raw of arr) {
+            const resolved = resolveTag(String(raw), fallbackHome);
+            if (!resolved || seen.has(resolved.canonical)) continue;
+            seen.add(resolved.canonical);
+            const target = resolved.home === "genre" ? gScore : tScore;
+            target.set(resolved.canonical, (target.get(resolved.canonical) || 0) + weight);
+          }
+        } catch { /* skip */ }
+      }
+    }
+    const top = (m: Map<string, number>) =>
+      Array.from(m.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, limit)
+        .map(([name, score]) => ({ name, score }));
+    return { tropes: top(tScore), genres: top(gScore), watched: rows.length };
+  } catch {
+    return { tropes: [], genres: [], watched: 0 };
+  }
 }
 
 export async function getMarathons(limit = 24): Promise<DramaRow[]> {
@@ -1081,17 +1213,40 @@ export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaR
     params.push(`%${q}%`, `%${q}%`, `%${q}%`, q);
     where.push(`(title ILIKE $${params.length - 3} OR synopsis ILIKE $${params.length - 2} OR cast_data ILIKE $${params.length - 1} OR similarity(title, $${params.length}) > 0.25)`);
   }
-  if (genre) {
-    params.push(`%"${genre.replace(/"/g, '\\"')}"%`);
-    where.push(`genres ILIKE $${params.length}`);
-  }
-  if (trope) {
-    params.push(`%"${trope.replace(/"/g, '\\"')}"%`);
-    where.push(`tropes ILIKE $${params.length}`);
-  }
+  // Multi-select: comma-separated values OR within a group, AND across
+  // groups (genre=Romance,Thriller & trope=CEO Romance & platform=reelshort).
+  // Tag matching resolves canonical labels to every raw spelling, in either
+  // column — same semantics as the genre/trope pages.
+  const tagConds = (value: string, home: "genre" | "trope"): string | null => {
+    const labels = value.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    if (!labels.length) return null;
+    const conds: string[] = [];
+    for (const label of labels) {
+      const resolved = resolveTag(label, home);
+      const raws = resolved ? rawLabelsFor(resolved.canonical) : [label];
+      for (const raw of raws) {
+        const pattern = `%"${raw.replace(/"/g, '\\"')}"%`;
+        params.push(pattern);
+        conds.push(`genres ILIKE $${params.length}`);
+        params.push(pattern);
+        conds.push(`tropes ILIKE $${params.length}`);
+      }
+    }
+    return `(${conds.join(" OR ")})`;
+  };
+  const genreCond = genre ? tagConds(genre, "genre") : null;
+  if (genreCond) where.push(genreCond);
+  const tropeCond = trope ? tagConds(trope, "trope") : null;
+  if (tropeCond) where.push(tropeCond);
   if (platform) {
-    params.push(platform);
-    where.push(`platform = $${params.length}`);
+    const plats = platform.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6);
+    if (plats.length) {
+      const ph = plats.map((p) => {
+        params.push(p);
+        return `$${params.length}`;
+      });
+      where.push(`platform IN (${ph.join(", ")})`);
+    }
   }
   if (minRating > 0) {
     params.push(minRating);
@@ -1107,7 +1262,7 @@ export async function browseFiltered(opts: FilterOpts): Promise<{ dramas: DramaR
     sort === "rating" ? "imdb_wr DESC NULLS LAST"
     : sort === "az" ? "title ASC"
     : sort === "za" ? "title DESC"
-    : "scraped_at DESC";
+    : "has_videos DESC, scraped_at DESC";
   const relParams: (string | number)[] = [];
   if (q && (!sort || sort === "newest")) {
     relParams.push(`${q}%`, `%${q}%`, q);
