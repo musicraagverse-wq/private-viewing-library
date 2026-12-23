@@ -45,7 +45,7 @@ export const EXPLORE_LINKS = [
 ];
 
 /** Accessible Explore dropdown for desktop nav. */
-function ExploreDropdown({ pathname }: { pathname: string }) {
+function ExploreDropdown({ pathname, hash }: { pathname: string; hash: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -64,7 +64,10 @@ function ExploreDropdown({ pathname }: { pathname: string }) {
     };
   }, []);
 
-  const active = EXPLORE_LINKS.some((l) => isActive(pathname, l.href));
+  const active =
+    (pathname === "/explore" && hash !== "#tropes" && hash !== "#platforms") ||
+    pathname.startsWith("/genre/") ||
+    EXPLORE_LINKS.some((l) => !l.href.includes("#") && isActive(pathname, l.href));
 
   return (
     <div ref={ref} className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
@@ -143,10 +146,25 @@ function CloseIcon({ className }: { className?: string }) {
   );
 }
 
-function isActive(pathname: string, href: string) {
-  if (href === "/") return pathname === "/";
-  const base = href.split("#")[0];
+function isActive(pathname: string, href: string, hash = "") {
+  if (href === "/") return pathname === "/" && !hash;
+  const [base, frag] = href.split("#");
+  // Anchor links (/explore#tropes vs /explore#platforms) share a pathname —
+  // only the one whose fragment matches the URL hash is active.
+  if (frag) return pathname === base && hash === `#${frag}`;
   return pathname === base || pathname.startsWith(base + "/");
+}
+
+/** Current URL hash, kept live so anchor nav links light up one at a time. */
+function useHash(pathname: string): string {
+  const [hash, setHash] = useState("");
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [pathname]);
+  return hash;
 }
 
 const RECENT_KEY = "sd_recent_searches_v1";
@@ -340,6 +358,7 @@ function SearchBox({ onSubmit }: { onSubmit?: () => void }) {
 
 export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
   const pathname = usePathname();
+  const hash = useHash(pathname);
   const [open, setOpen] = useState(false);
   const [theme, setThemeState] = useState<string>("netflix");
   useEffect(() => {
@@ -400,7 +419,10 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
             per-app styling/fonts come from CSS (.sd-navlink per theme). */}
         <nav aria-label="Primary" className="hidden items-center gap-5 text-sm font-semibold lg:flex">
           {MAIN_LINKS.slice(0, 1).map((l) => {
-            const active = isActive(pathname, l.href);
+            const active =
+              isActive(pathname, l.href, hash) ||
+              (l.label === "Tropes" && pathname.startsWith("/trope/")) ||
+              (l.label === "Platforms" && pathname.startsWith("/platform/"));
             const DIcon = theme === "disney" ? DISNEY_ICONS[l.label] : undefined;
             return (
               <Link
@@ -415,9 +437,12 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
               </Link>
             );
           })}
-          <ExploreDropdown pathname={pathname} />
+          <ExploreDropdown pathname={pathname} hash={hash} />
           {MAIN_LINKS.slice(1).map((l) => {
-            const active = isActive(pathname, l.href);
+            const active =
+              isActive(pathname, l.href, hash) ||
+              (l.label === "Tropes" && pathname.startsWith("/trope/")) ||
+              (l.label === "Platforms" && pathname.startsWith("/platform/"));
             const DIcon = theme === "disney" ? DISNEY_ICONS[l.label] : undefined;
             return (
               <Link
@@ -488,7 +513,10 @@ export default function SiteNav({ loggedIn }: { loggedIn: boolean }) {
           </div>
           <ul className="divide-y divide-border">
             {MAIN_LINKS.map((l) => {
-              const active = isActive(pathname, l.href);
+              const active =
+              isActive(pathname, l.href, hash) ||
+              (l.label === "Tropes" && pathname.startsWith("/trope/")) ||
+              (l.label === "Platforms" && pathname.startsWith("/platform/"));
               return (
                 <li key={l.href + l.label}>
                   <Link
